@@ -1,0 +1,31 @@
+# Environment variables & local secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+*.local
+secrets/
+*secret*
+config.local.properties
+local.properties
+db/*.local.sql
+
+# Maven / Java build artifacts
+target/
+*.war
+*.jar
+*.class
+hs_err_pid*
+
+# Logs
+logs/
+*.log
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
