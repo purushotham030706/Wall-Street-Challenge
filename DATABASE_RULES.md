@@ -161,56 +161,67 @@ Implemented in [AdminBootstrap](file:///c:/Users/puru/Desktop/Wall-Street-Challe
 
 ## 10. Database Setup and Testing Instructions
 
-### Fresh MySQL 8.0.19+ Setup
+### Target Database Selection & Isolation
+
+- **Development database (`wsc`)** and **test database (`wsc_test`)** must remain strictly isolated.
+- `schema.sql`, `seed.sql`, and `src/test/sql/validate_database.sql` do **not** hardcode `USE wsc;`; the target database is selected explicitly either via the `mysql` CLI database argument (`mysql -u root -p <db_name> < schema.sql`) or via the helper entrypoints [db/init_dev.sql](file:///c:/Users/puru/Desktop/Wall-Street-Challenge/db/init_dev.sql) and [db/init_test.sql](file:///c:/Users/puru/Desktop/Wall-Street-Challenge/db/init_test.sql).
+- Running `schema.sql` or `seed.sql` without selecting a database fails safely with `ERROR 1046 (3D000): No database selected`.
+- `src/test/sql/validate_database.sql` asserts `DATABASE() <> 'wsc'` and refuses to run against the development schema.
+- [DatabaseConfig](file:///c:/Users/puru/Desktop/Wall-Street-Challenge/src/main/java/com/wsc/config/DatabaseConfig.java) enforces the same separation in Java:
+  - `loadDevelopment()` reads `WSC_DB_URL`, `WSC_DB_USER`, `WSC_DB_PASSWORD`.
+  - `loadTest()` / `loadTestIfConfigured()` reads `WSC_TEST_DB_URL`, `WSC_TEST_DB_USER`, `WSC_TEST_DB_PASSWORD`, rejects URLs targeting `wsc` or MySQL system schemas (`mysql`, `sys`, `information_schema`, `performance_schema`), and **never** falls back to `WSC_DB_*` or `root`.
+
+### Fresh MySQL 8.0.19+ Development Setup (`wsc`)
+
+Run from the repository root:
 
 ```bash
-# 1. Create schema and seed reference data on a fresh MySQL 8.0.19+ server
-mysql -u root -p < schema.sql
-mysql -u root -p < seed.sql
+# 1. Create schema and seed reference data into development database 'wsc'
+mysql -u root -p < db/init_dev.sql
 
 # 2. Review db/privileges.sql (replace placeholder password) and apply least-privilege grants
 mysql -u root -p < db/privileges.sql
 ```
 
-### Run SQL Constraint & Accounting Validation (Isolated Database)
+### Isolated Test Database Setup & SQL Validation (`wsc_test`)
 
-Never run destructive validation against a live `wsc` database containing user data. Replace `wsc` with `wsc_verification` on temporary copies (or target a dedicated verification server):
+Run from the repository root:
 
 ```bash
-# Run against an isolated wsc_verification database without touching wsc
-sed 's/`wsc`/wsc_verification/g; s/\bwsc\b/wsc_verification/g' schema.sql > /tmp/schema_verify.sql
-sed 's/\bwsc\b/wsc_verification/g' seed.sql > /tmp/seed_verify.sql
-sed 's/\bwsc\b/wsc_verification/g' src/test/sql/validate_database.sql > /tmp/validate_verify.sql
+# 1. Initialize isolated test database 'wsc_test'
+mysql -u root -p < db/init_test.sql
 
-mysql -u root -p < /tmp/schema_verify.sql
-mysql -u root -p < /tmp/seed_verify.sql
-mysql -u root -p wsc_verification < /tmp/validate_verify.sql
-mysql -u root -p -e "DROP DATABASE wsc_verification;"
+# 2. Run SQL constraint & accounting validation against 'wsc_test' (never 'wsc')
+mysql -u root -p wsc_test < src/test/sql/validate_database.sql
+
+# 3. Re-initialize 'wsc_test' cleanly before running Java integration tests
+mysql -u root -p -e "DROP DATABASE IF EXISTS wsc_test;"
+mysql -u root -p < db/init_test.sql
 ```
 
 ### Run One-Time Admin Bootstrap
 
-```bash
-# Export credentials in shell (never commit .env)
-export WSC_DB_URL="jdbc:mysql://localhost:3306/wsc?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-export WSC_DB_USER="wsc_app"
-export WSC_DB_PASSWORD="your-strong-app-db-password"
-export WSC_ADMIN_USERNAME="admin"
-export WSC_ADMIN_EMAIL="admin@example.com"
-export WSC_ADMIN_PASSWORD="your-strong-admin-password"
+```powershell
+# PowerShell: supply credentials via environment variables (never commit .env or real passwords)
+$env:WSC_DB_URL = "jdbc:mysql://localhost:3306/wsc?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+$env:WSC_DB_USER = "wsc_app"
+$env:WSC_DB_PASSWORD = "<strong-app-db-password>"
+$env:WSC_ADMIN_USERNAME = "admin"
+$env:WSC_ADMIN_EMAIL = "admin@example.com"
+$env:WSC_ADMIN_PASSWORD = "<strong-admin-password>"
 
-mvn -q compile exec:java -Dexec.mainClass="com.wsc.bootstrap.AdminBootstrap"
+.\mvnw.cmd -q compile exec:java -Dexec.mainClass="com.wsc.bootstrap.AdminBootstrap"
 ```
 
 ### Run Maven Unit & Integration Tests
 
-```bash
-# Unit tests (no DB required)
-mvn test
+```powershell
+# Unit tests only (no DB required; skips DatabaseValidationIT when WSC_TEST_DB_* are unset)
+.\mvnw.cmd clean test
 
-# Full unit + live MySQL 8 integration tests (against a freshly seeded DB)
-export WSC_TEST_DB_URL="jdbc:mysql://localhost:3306/wsc?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-export WSC_TEST_DB_USER="root"
-export WSC_TEST_DB_PASSWORD="your-root-or-test-password"
-mvn verify -Dtest=DatabaseValidationIT
+# Live MySQL 8 integration tests against isolated 'wsc_test' using a dedicated test user (never root)
+$env:WSC_TEST_DB_URL = "jdbc:mysql://localhost:3306/wsc_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+$env:WSC_TEST_DB_USER = "wsc_test_user"
+$env:WSC_TEST_DB_PASSWORD = "<strong-test-db-password>"
+.\mvnw.cmd verify
 ```
