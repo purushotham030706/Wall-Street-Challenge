@@ -178,10 +178,33 @@ Run from the repository root:
 ```bash
 # 1. Create schema and seed reference data into development database 'wsc'
 mysql -u root -p < db/init_dev.sql
-
-# 2. Review db/privileges.sql (replace placeholder password) and apply least-privilege grants
-mysql -u root -p < db/privileges.sql
 ```
+
+### Safe Account Provisioning (`wsc_app` and `wsc_test_user`)
+
+Account creation must be performed manually by an authenticated DBA (`root`) with strong, locally supplied passwords (never commit passwords or use placeholder strings as real credentials):
+
+1. **Check whether either account already exists** before creating or modifying anything:
+   ```sql
+   SELECT user, host FROM mysql.user WHERE user IN ('wsc_app', 'wsc_test_user');
+   ```
+   If an account already exists, inspect its current privileges and stop for review—do **not** blindly `REVOKE` or overwrite its password/grants:
+   ```sql
+   SHOW GRANTS FOR 'wsc_app'@'localhost';
+   SHOW GRANTS FOR 'wsc_test_user'@'localhost';
+   ```
+2. **If `'wsc_app'@'localhost'` does not exist**, create it interactively in `mysql -u root -p` using a strong locally supplied password, then apply the `wsc.*` `GRANT` statements from [db/privileges.sql](file:///c:/Users/puru/Desktop/Wall-Street-Challenge/db/privileges.sql) (note: review lines 9–13 of `db/privileges.sql` first and skip its `CREATE USER`/`REVOKE` header if you created the user interactively):
+   ```sql
+   CREATE USER 'wsc_app'@'localhost' IDENTIFIED BY '<enter-strong-unique-app-password>';
+   ```
+3. **If `'wsc_test_user'@'localhost'` does not exist**, create it interactively in `mysql -u root -p` using a separate strong locally supplied password, then apply [db/privileges_test.sql](file:///c:/Users/puru/Desktop/Wall-Street-Challenge/db/privileges_test.sql):
+   ```sql
+   CREATE USER 'wsc_test_user'@'localhost' IDENTIFIED BY '<enter-strong-unique-test-password>';
+   ```
+   ```bash
+   mysql -u root -p < db/privileges_test.sql
+   ```
+4. **Strict isolation requirement:** `'wsc_test_user'@'localhost'` must have **zero** privileges on `wsc` (its grants in `db/privileges_test.sql` target `wsc_test` exclusively).
 
 ### Isolated Test Database Setup & SQL Validation (`wsc_test`)
 
@@ -193,11 +216,9 @@ mysql -u root -p < db/init_test.sql
 
 # 2. Run SQL constraint & accounting validation against 'wsc_test' (never 'wsc')
 mysql -u root -p wsc_test < src/test/sql/validate_database.sql
-
-# 3. Re-initialize 'wsc_test' cleanly before running Java integration tests
-mysql -u root -p -e "DROP DATABASE IF EXISTS wsc_test;"
-mysql -u root -p < db/init_test.sql
 ```
+
+> **Important:** Both `validate_database.sql` and `DatabaseValidationIT` persist test fixtures inside `wsc_test` across runs. Re-initializing `wsc_test` (`DROP DATABASE` followed by `db/init_test.sql`) is an **explicit, intentional destructive operation**—only perform it when you deliberately want to wipe `wsc_test` and re-seed from scratch.
 
 ### Run One-Time Admin Bootstrap
 
