@@ -4,6 +4,7 @@ import com.mysql.cj.jdbc.MysqlDataSource;
 import com.wsc.bootstrap.AdminBootstrap;
 import com.wsc.career.CareerOwnershipService;
 import com.wsc.common.tx.TransactionManager;
+import com.wsc.config.DatabaseConfig;
 import com.wsc.trading.TradeExecutionService;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -17,6 +18,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,9 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * JDBC integration validation against a fresh MySQL 8.0.19+ database
+ * JDBC integration validation against an isolated MySQL 8.0.19+ test database (e.g. wsc_test)
  * initialized with schema.sql and seed.sql.
- * Set WSC_TEST_DB_URL, WSC_TEST_DB_USER, WSC_TEST_DB_PASSWORD to execute.
+ * Requires WSC_TEST_DB_URL, WSC_TEST_DB_USER, and WSC_TEST_DB_PASSWORD via DatabaseConfig.loadTest().
  */
 class DatabaseValidationIT {
 
@@ -35,15 +37,16 @@ class DatabaseValidationIT {
 
     @BeforeAll
     static void init() {
-        String url = System.getenv("WSC_TEST_DB_URL");
-        String user = System.getenv("WSC_TEST_DB_USER");
-        String pass = System.getenv("WSC_TEST_DB_PASSWORD");
-        Assumptions.assumeTrue(url != null && !url.isBlank(), "WSC_TEST_DB_URL not set; skipping live MySQL IT");
+        Optional<DatabaseConfig.DbSettings> maybeSettings = new DatabaseConfig().loadTestIfConfigured();
+        Assumptions.assumeTrue(
+                maybeSettings.isPresent(),
+                "Test database not configured (WSC_TEST_DB_* unset); skipping live MySQL integration tests");
 
+        DatabaseConfig.DbSettings settings = maybeSettings.get();
         dataSource = new MysqlDataSource();
-        dataSource.setURL(url);
-        dataSource.setUser(user);
-        dataSource.setPassword(pass);
+        dataSource.setURL(settings.jdbcUrl());
+        dataSource.setUser(settings.username());
+        dataSource.setPassword(settings.password());
         txManager = new TransactionManager(dataSource);
     }
 
