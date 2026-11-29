@@ -1,6 +1,9 @@
 -- =====================================================================
 -- Wall Street Challenge  |  schema.sql  |  MySQL 8.0.19+ (InnoDB, utf8mb4)
--- Run on an empty server:  mysql -u root -p < schema.sql
+-- Target database is selected explicitly by the caller (no hardcoded USE wsc):
+--   Dev : mysql -u root -p < db/init_dev.sql   (or: mysql -u root -p wsc < schema.sql)
+--   Test: mysql -u root -p < db/init_test.sql  (or: mysql -u root -p wsc_test < schema.sql)
+-- Running without selecting a database fails safely with ERROR 1046 (No database selected).
 -- Conventions: snake_case, singular table names, BIGINT UNSIGNED surrogate keys,
 -- money DECIMAL(20,4), price DECIMAL(18,4), quantity DECIMAL(20,6), timestamps DATETIME(3) in UTC.
 -- Financial tables use RESTRICT (default) on FKs: nothing in the money path is ever deleted.
@@ -8,9 +11,6 @@
 --   wallet_ledger, trade, xp_event, audit_log, portfolio_snapshot, season_result, ai_decision_log.
 -- =====================================================================
 
-CREATE DATABASE IF NOT EXISTS wsc
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE wsc;
 SET NAMES utf8mb4;
 
 -- ---------------------------------------------------------------------

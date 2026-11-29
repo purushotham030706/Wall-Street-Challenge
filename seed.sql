@@ -1,5 +1,7 @@
 -- =====================================================================
 -- Wall Street Challenge | seed.sql | run AFTER schema.sql (MySQL 8.0.19+ for VALUES ROW)
+-- Target database is selected explicitly by the caller (no hardcoded USE wsc):
+--   mysql -u root -p wsc < seed.sql   (or wsc_test, or via db/init_dev.sql / db/init_test.sql)
 -- MVP Scope: The initial 50 tradable instruments (40 NSE equities + 10 NSE ETFs) and
 -- 2 Indian benchmark indices (NIFTY50 on NSE, SENSEX on BSE) form an India-focused MVP,
 -- not a globally diversified market. Foreign currencies/exchanges are seeded as inactive/future
@@ -10,7 +12,6 @@
 -- Admin/data-manager accounts are NOT seeded here: create the initial ADMIN via the one-time
 -- AdminBootstrap process reading environment variables (BCrypt-hashed, never committed to Git).
 -- =====================================================================
-USE wsc;
 SET NAMES utf8mb4;
 
 INSERT INTO role (id, code, description) VALUES

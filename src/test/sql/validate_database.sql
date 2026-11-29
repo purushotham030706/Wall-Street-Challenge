@@ -1,14 +1,11 @@
 -- =====================================================================
 -- Wall Street Challenge  |  src/test/sql/validate_database.sql
 -- Target: MySQL 8.0.19+
--- Run on a fresh database AFTER schema.sql and seed.sql:
---   mysql -u root -p < schema.sql
---   mysql -u root -p < seed.sql
---   mysql -u root -p wsc < src/test/sql/validate_database.sql
--- Note: Inserts temporary test rows during checks; drop and re-run schema.sql + seed.sql
--- afterwards before production/demo use.
+-- Run ONLY against an isolated test database (e.g. wsc_test) AFTER schema.sql and seed.sql:
+--   mysql -u root -p < db/init_test.sql
+--   mysql -u root -p wsc_test < src/test/sql/validate_database.sql
+-- Safety guard refuses execution against the development database 'wsc'.
 -- =====================================================================
-USE wsc;
 SET NAMES utf8mb4;
 
 -- ---------------------------------------------------------------------
@@ -31,6 +28,12 @@ BEGIN
   DECLARE v_sensex_exch VARCHAR(10);
   DECLARE v_nifty_exch VARCHAR(10);
   DECLARE v_failed TINYINT(1) DEFAULT 0;
+
+  -- Safety guard: refuse running destructive test fixtures against development DB 'wsc'
+  CALL sp_wsc_assert(
+    DATABASE() IS NOT NULL AND LOWER(DATABASE()) <> 'wsc',
+    CONCAT('Refusing to run validate_database.sql against development database: ', IFNULL(DATABASE(), 'NULL'))
+  );
 
   -- Check 1: Seeded counts & exchange mappings
   SELECT COUNT(*) INTO v_count FROM instrument WHERE is_tradable = 1;
