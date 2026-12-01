@@ -42,6 +42,13 @@
             <version>8.4.0</version>
         </dependency>
 
+        <!-- HikariCP connection pool -->
+        <dependency>
+            <groupId>com.zaxxer</groupId>
+            <artifactId>HikariCP</artifactId>
+            <version>5.1.0</version>
+        </dependency>
+
         <!-- BCrypt password hashing -->
         <dependency>
             <groupId>org.mindrot</groupId>
