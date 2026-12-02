@@ -129,6 +129,7 @@
                                 <button type="submit" class="btn-secondary">Filter</button>
                                 <a href="${pageContext.request.contextPath}/app/market${viewMode eq 'watchlist' ? '?view=watchlist' : ''}" class="btn-secondary">Reset</a>
                             </form>
+                            <button type="button" id="live-sim-toggle" class="btn-secondary" title="Auto-advance simulated sessions every 3 seconds">Live Sim: OFF</button>
                             <form action="${pageContext.request.contextPath}/app/advance-day" method="post" style="margin:0;">
                                 <input type="hidden" name="_csrf" value="<c:out value='${csrfToken}'/>">
                                 <input type="hidden" name="returnTo" value="/app/market">
@@ -388,7 +389,9 @@
     window.WSC_MARKET_CONFIG = {
         selectedInstrumentId: ${selectedInstrumentId},
         availableCash: ${career.availableCash()},
-        chartEndpoint: "${pageContext.request.contextPath}/app/api/chart-data"
+        chartEndpoint: "${pageContext.request.contextPath}/app/api/chart-data",
+        tickEndpoint: "${pageContext.request.contextPath}/app/api/sim-tick",
+        csrfToken: "<c:out value='${csrfToken}'/>"
     };
 </script>
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>

@@ -125,6 +125,46 @@
         }
     }
 
+    function renderChartPayload(data) {
+        if (!data || !data.instrument) return;
+        lastCandles = data.candles || [];
+
+        document.getElementById("chart-symbol").textContent = data.instrument.symbol;
+        document.getElementById("chart-name").textContent = data.instrument.name;
+        document.getElementById("chart-meta").textContent =
+            `${data.instrument.exchange} · ${data.instrument.sector} · ${data.instrument.type}`;
+        document.getElementById("chart-date-note").textContent = data.timeframeNote || "";
+
+        const latest = data.latest;
+        document.getElementById("chart-last-price").textContent = "₹" + fmtInr.format(latest.close);
+        const chgEl = document.getElementById("chart-change");
+        const sign = latest.changePct > 0 ? "+" : "";
+        chgEl.textContent = `${sign}₹${fmtInr.format(latest.changeAbs)} (${sign}${Number(latest.changePct).toFixed(2)}%)`;
+        chgEl.className = "mono " + (latest.changePct >= 0 ? "pos" : "neg");
+
+        candleSeries.setData(lastCandles.map(c => ({
+            time: c.time,
+            open: Number(c.open),
+            high: Number(c.high),
+            low: Number(c.low),
+            close: Number(c.close)
+        })));
+
+        volumeSeries.setData(lastCandles.map(c => ({
+            time: c.time,
+            value: Number(c.volume),
+            color: Number(c.close) >= Number(c.open) ? "rgba(34, 197, 94, 0.38)" : "rgba(239, 68, 68, 0.38)"
+        })));
+
+        sma20Series.setData(lastCandles.filter(c => c.sma20 !== null).map(c => ({ time: c.time, value: Number(c.sma20) })));
+        sma50Series.setData(lastCandles.filter(c => c.sma50 !== null).map(c => ({ time: c.time, value: Number(c.sma50) })));
+        ema20Series.setData(lastCandles.filter(c => c.ema20 !== null).map(c => ({ time: c.time, value: Number(c.ema20) })));
+
+        applyIndicatorVisibility();
+        if (lastCandles.length > 0) setOhlcReadout(lastCandles[lastCandles.length - 1]);
+        chart.timeScale().fitContent();
+    }
+
     async function loadChart(instrumentId, timeframe) {
         currentInstrumentId = instrumentId;
         currentTimeframe = timeframe;
@@ -148,45 +188,162 @@
             const resp = await fetch(url, { credentials: "same-origin" });
             if (!resp.ok) return;
             const data = await resp.json();
-            lastCandles = data.candles || [];
-
-            document.getElementById("chart-symbol").textContent = data.instrument.symbol;
-            document.getElementById("chart-name").textContent = data.instrument.name;
-            document.getElementById("chart-meta").textContent =
-                `${data.instrument.exchange} · ${data.instrument.sector} · ${data.instrument.type}`;
-            document.getElementById("chart-date-note").textContent = data.timeframeNote || "";
-
-            const latest = data.latest;
-            document.getElementById("chart-last-price").textContent = "₹" + fmtInr.format(latest.close);
-            const chgEl = document.getElementById("chart-change");
-            const sign = latest.changePct > 0 ? "+" : "";
-            chgEl.textContent = `${sign}₹${fmtInr.format(latest.changeAbs)} (${sign}${Number(latest.changePct).toFixed(2)}%)`;
-            chgEl.className = "mono " + (latest.changePct >= 0 ? "pos" : "neg");
-
-            candleSeries.setData(lastCandles.map(c => ({
-                time: c.time,
-                open: Number(c.open),
-                high: Number(c.high),
-                low: Number(c.low),
-                close: Number(c.close)
-            })));
-
-            volumeSeries.setData(lastCandles.map(c => ({
-                time: c.time,
-                value: Number(c.volume),
-                color: Number(c.close) >= Number(c.open) ? "rgba(34, 197, 94, 0.38)" : "rgba(239, 68, 68, 0.38)"
-            })));
-
-            sma20Series.setData(lastCandles.filter(c => c.sma20 !== null).map(c => ({ time: c.time, value: Number(c.sma20) })));
-            sma50Series.setData(lastCandles.filter(c => c.sma50 !== null).map(c => ({ time: c.time, value: Number(c.sma50) })));
-            ema20Series.setData(lastCandles.filter(c => c.ema20 !== null).map(c => ({ time: c.time, value: Number(c.ema20) })));
-
-            applyIndicatorVisibility();
-            if (lastCandles.length > 0) setOhlcReadout(lastCandles[lastCandles.length - 1]);
-            chart.timeScale().fitContent();
+            renderChartPayload(data);
         } catch (err) {
             console.error("Chart load failed", err);
         }
+    }
+
+    function formatSignedPct(val) {
+        const num = Number(val || 0);
+        return (num >= 0 ? "+" : "") + num.toFixed(2) + "%";
+    }
+
+    function updateMarketQuotes(quotes) {
+        if (!Array.isArray(quotes)) return;
+        const byId = new Map(quotes.map(q => [Number(q.instrumentId), q]));
+
+        document.querySelectorAll(".index-tile").forEach(tile => {
+            const q = byId.get(Number(tile.getAttribute("data-id")));
+            if (!q) return;
+            const nums = tile.querySelectorAll(".num");
+            if (nums.length >= 2) {
+                nums[0].textContent = fmtInr.format(q.currentPrice);
+                nums[1].textContent = formatSignedPct(q.dailyChangePct);
+                nums[1].className = "num " + (Number(q.dailyChangePct) >= 0 ? "pos" : "neg");
+            }
+        });
+
+        document.querySelectorAll(".watchlist-row").forEach(row => {
+            const q = byId.get(Number(row.getAttribute("data-id")));
+            if (!q) return;
+            const cells = row.querySelectorAll("td");
+            if (cells.length >= 7) {
+                const absChg = Number(q.absoluteChange || 0);
+                const pct = Number(q.dailyChangePct || 0);
+                cells[3].textContent = fmtInr.format(q.currentPrice);
+                cells[4].textContent = (absChg >= 0 ? "+" : "") + fmtInr.format(absChg);
+                cells[4].className = "num " + (absChg >= 0 ? "pos" : "neg");
+                cells[5].textContent = formatSignedPct(pct);
+                cells[5].className = "num " + (pct >= 0 ? "pos" : "neg");
+                cells[6].textContent = Number(q.volume || 0).toLocaleString("en-IN");
+            }
+        });
+
+        const orderSelect = document.getElementById("order-instrument-select");
+        if (orderSelect) {
+            Array.from(orderSelect.options).forEach(opt => {
+                const q = byId.get(Number(opt.value));
+                if (!q) return;
+                opt.setAttribute("data-price", String(q.currentPrice));
+                opt.setAttribute("data-held", String(q.heldQuantity || 0));
+                opt.textContent = `${q.symbol} — ₹${fmtInr.format(q.currentPrice)}`;
+            });
+            updateOrderPreview();
+        }
+    }
+
+    function renderMoverList(containerId, items, showVolume) {
+        const container = document.getElementById(containerId);
+        if (!container || !Array.isArray(items)) return;
+        container.textContent = "";
+        items.forEach(m => {
+            const row = document.createElement("div");
+            row.className = "mover-row";
+            row.setAttribute("data-id", String(m.instrumentId));
+
+            const left = document.createElement("div");
+            const sym = document.createElement("div");
+            sym.className = "mono";
+            sym.style.fontWeight = "700";
+            sym.textContent = m.symbol;
+            const sub = document.createElement("div");
+            sub.className = "muted";
+            sub.style.fontSize = "11px";
+            sub.textContent = showVolume
+                ? "Vol: " + Number(m.volume || 0).toLocaleString("en-IN")
+                : (m.sectorName || "");
+            left.appendChild(sym);
+            left.appendChild(sub);
+
+            const right = document.createElement("div");
+            right.style.textAlign = "right";
+            const pr = document.createElement("div");
+            pr.className = "num";
+            pr.textContent = "₹" + fmtInr.format(m.currentPrice);
+            const chg = document.createElement("div");
+            const pct = Number(m.dailyChangePct || 0);
+            chg.className = "num " + (pct >= 0 ? "pos" : "neg");
+            chg.style.fontSize = "11px";
+            chg.textContent = formatSignedPct(pct);
+            right.appendChild(pr);
+            right.appendChild(chg);
+
+            row.appendChild(left);
+            row.appendChild(right);
+            row.addEventListener("click", () => loadChart(Number(m.instrumentId), currentTimeframe));
+            container.appendChild(row);
+        });
+    }
+
+    function updateMovers(movers) {
+        if (!movers) return;
+        renderMoverList("movers-gainers", movers.gainers, false);
+        renderMoverList("movers-losers", movers.losers, false);
+        renderMoverList("movers-active", movers.mostActive, true);
+    }
+
+    let liveSimTimer = null;
+    let simTickInFlight = false;
+
+    async function runSimTick() {
+        if (simTickInFlight || !cfg.tickEndpoint) return;
+        simTickInFlight = true;
+        try {
+            const body = new URLSearchParams({
+                instrumentId: String(currentInstrumentId),
+                timeframe: currentTimeframe
+            });
+            const resp = await fetch(cfg.tickEndpoint, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-CSRF-Token": cfg.csrfToken || ""
+                },
+                body: body.toString()
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const simDatePill = document.getElementById("topbar-sim-date");
+            if (simDatePill && data.simDate) {
+                simDatePill.textContent = "SIM DATE: " + data.simDate;
+            }
+            updateMarketQuotes(data.quotes);
+            updateMovers(data.movers);
+            if (data.chart) renderChartPayload(data.chart);
+        } catch (err) {
+            console.error("Live sim tick failed", err);
+        } finally {
+            simTickInFlight = false;
+        }
+    }
+
+    const liveSimBtn = document.getElementById("live-sim-toggle");
+    if (liveSimBtn) {
+        liveSimBtn.addEventListener("click", () => {
+            if (liveSimTimer) {
+                clearInterval(liveSimTimer);
+                liveSimTimer = null;
+                liveSimBtn.textContent = "Live Sim: OFF";
+                liveSimBtn.className = "btn-secondary";
+            } else {
+                liveSimBtn.textContent = "Live Sim: ON (3s)";
+                liveSimBtn.className = "btn-primary";
+                runSimTick();
+                liveSimTimer = setInterval(runSimTick, 3000);
+            }
+        });
     }
 
     document.querySelectorAll(".tf-btn").forEach(btn => {

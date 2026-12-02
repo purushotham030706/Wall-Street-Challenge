@@ -11,7 +11,7 @@
             SIMULATED MARKET DATA
         </span>
         <c:if test="${not empty career}">
-            <span class="ws-pill">SIM DATE: <c:out value="${career.simDate()}"/></span>
+            <span class="ws-pill" id="topbar-sim-date">SIM DATE: <c:out value="${career.simDate()}"/></span>
             <form action="${pageContext.request.contextPath}/app/market" method="get" class="ws-search-form">
                 <input type="text" name="q" class="ws-input" placeholder="Search symbol or company..." value="<c:out value='${searchQuery}'/>">
                 <button type="submit" class="btn-secondary">Go</button>
