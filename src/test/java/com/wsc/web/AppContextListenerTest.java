@@ -1,5 +1,6 @@
 package com.wsc.web;
 
+import com.wsc.auth.AuthService;
 import com.wsc.career.CareerOwnershipService;
 import com.wsc.common.tx.TransactionManager;
 import com.wsc.config.DatabaseConfig;
@@ -57,10 +58,12 @@ class AppContextListenerTest {
         assertSame(pool, services.dataSource());
         assertSame(pool, context.getAttribute(AppServices.ATTR_DATA_SOURCE));
         assertSame(services.transactionManager(), context.getAttribute(AppServices.ATTR_TRANSACTION_MANAGER));
+        assertSame(services.authService(), context.getAttribute(AppServices.ATTR_AUTH_SERVICE));
         assertSame(services.careerOwnershipService(), context.getAttribute(AppServices.ATTR_CAREER_SERVICE));
         assertSame(services.tradeExecutionService(), context.getAttribute(AppServices.ATTR_TRADE_SERVICE));
         assertSame(services.historicalDataValidator(), context.getAttribute(AppServices.ATTR_HISTORICAL_VALIDATOR));
         assertEquals(TransactionManager.class, services.transactionManager().getClass());
+        assertEquals(AuthService.class, services.authService().getClass());
         assertEquals(CareerOwnershipService.class, services.careerOwnershipService().getClass());
         assertEquals(TradeExecutionService.class, services.tradeExecutionService().getClass());
         assertEquals(HistoricalDataValidator.class, services.historicalDataValidator().getClass());

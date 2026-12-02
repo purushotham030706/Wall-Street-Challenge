@@ -1,5 +1,6 @@
 package com.wsc.web;
 
+import com.wsc.auth.AuthService;
 import com.wsc.career.CareerOwnershipService;
 import com.wsc.common.tx.TransactionManager;
 import com.wsc.ingestion.HistoricalDataValidator;
@@ -16,6 +17,7 @@ import java.util.Objects;
 public record AppServices(
         DataSource dataSource,
         TransactionManager transactionManager,
+        AuthService authService,
         CareerOwnershipService careerOwnershipService,
         TradeExecutionService tradeExecutionService,
         HistoricalDataValidator historicalDataValidator) {
@@ -23,6 +25,7 @@ public record AppServices(
     public static final String CONTEXT_KEY = AppServices.class.getName();
     public static final String ATTR_DATA_SOURCE = "wsc.dataSource";
     public static final String ATTR_TRANSACTION_MANAGER = "wsc.transactionManager";
+    public static final String ATTR_AUTH_SERVICE = "wsc.authService";
     public static final String ATTR_CAREER_SERVICE = "wsc.careerOwnershipService";
     public static final String ATTR_TRADE_SERVICE = "wsc.tradeExecutionService";
     public static final String ATTR_HISTORICAL_VALIDATOR = "wsc.historicalDataValidator";
@@ -31,6 +34,7 @@ public record AppServices(
             CONTEXT_KEY,
             ATTR_DATA_SOURCE,
             ATTR_TRANSACTION_MANAGER,
+            ATTR_AUTH_SERVICE,
             ATTR_CAREER_SERVICE,
             ATTR_TRADE_SERVICE,
             ATTR_HISTORICAL_VALIDATOR
@@ -39,6 +43,7 @@ public record AppServices(
     public AppServices {
         Objects.requireNonNull(dataSource, "dataSource");
         Objects.requireNonNull(transactionManager, "transactionManager");
+        Objects.requireNonNull(authService, "authService");
         Objects.requireNonNull(careerOwnershipService, "careerOwnershipService");
         Objects.requireNonNull(tradeExecutionService, "tradeExecutionService");
         Objects.requireNonNull(historicalDataValidator, "historicalDataValidator");
@@ -62,6 +67,7 @@ public record AppServices(
         context.setAttribute(CONTEXT_KEY, services);
         context.setAttribute(ATTR_DATA_SOURCE, services.dataSource());
         context.setAttribute(ATTR_TRANSACTION_MANAGER, services.transactionManager());
+        context.setAttribute(ATTR_AUTH_SERVICE, services.authService());
         context.setAttribute(ATTR_CAREER_SERVICE, services.careerOwnershipService());
         context.setAttribute(ATTR_TRADE_SERVICE, services.tradeExecutionService());
         context.setAttribute(ATTR_HISTORICAL_VALIDATOR, services.historicalDataValidator());

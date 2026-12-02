@@ -1,5 +1,6 @@
 package com.wsc.web;
 
+import com.wsc.auth.AuthService;
 import com.wsc.career.CareerOwnershipService;
 import com.wsc.common.tx.TransactionManager;
 import com.wsc.config.DatabaseConfig;
@@ -56,6 +57,7 @@ public class AppContextListener implements ServletContextListener {
 
         try {
             TransactionManager txManager = new TransactionManager(dataSource);
+            AuthService authService = new AuthService(txManager);
             CareerOwnershipService careerService = new CareerOwnershipService();
             TradeExecutionService tradeService = new TradeExecutionService(txManager);
             HistoricalDataValidator validator = new HistoricalDataValidator();
@@ -63,6 +65,7 @@ public class AppContextListener implements ServletContextListener {
             AppServices services = new AppServices(
                     dataSource,
                     txManager,
+                    authService,
                     careerService,
                     tradeService,
                     validator);
