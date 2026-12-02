@@ -56,8 +56,8 @@ def connect_db():
     host = os.getenv("WSC_DB_HOST", "127.0.0.1")
     port = int(os.getenv("WSC_DB_PORT", "3306"))
     database = os.getenv("WSC_DB_NAME", "wsc")
-    user = os.getenv("WSC_DB_USER", "root")
-    password = os.getenv("WSC_DB_PASSWORD") or getpass.getpass(f"MySQL password for {user}@{host}/{database}: ")
+    user = os.getenv("WSC_LOADER_DB_USER", "root")
+    password = os.getenv("WSC_LOADER_DB_PASSWORD") or getpass.getpass(f"MySQL password for {user}@{host}/{database}: ")
     return mysql.connector.connect(host=host, port=port, database=database, user=user, password=password)
 
 
