@@ -2,10 +2,13 @@ package com.wsc.web;
 
 import com.wsc.auth.AuthService;
 import com.wsc.career.CareerOwnershipService;
+import com.wsc.career.CareerService;
 import com.wsc.common.tx.TransactionManager;
 import com.wsc.config.DatabaseConfig;
 import com.wsc.db.HikariDataSourceFactory;
 import com.wsc.ingestion.HistoricalDataValidator;
+import com.wsc.market.DemoMarketService;
+import com.wsc.portfolio.PortfolioService;
 import com.wsc.trading.TradeExecutionService;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
@@ -60,11 +63,17 @@ class AppContextListenerTest {
         assertSame(services.transactionManager(), context.getAttribute(AppServices.ATTR_TRANSACTION_MANAGER));
         assertSame(services.authService(), context.getAttribute(AppServices.ATTR_AUTH_SERVICE));
         assertSame(services.careerOwnershipService(), context.getAttribute(AppServices.ATTR_CAREER_SERVICE));
+        assertSame(services.careerService(), context.getAttribute(AppServices.ATTR_CAREER_APP_SERVICE));
+        assertSame(services.demoMarketService(), context.getAttribute(AppServices.ATTR_MARKET_SERVICE));
+        assertSame(services.portfolioService(), context.getAttribute(AppServices.ATTR_PORTFOLIO_SERVICE));
         assertSame(services.tradeExecutionService(), context.getAttribute(AppServices.ATTR_TRADE_SERVICE));
         assertSame(services.historicalDataValidator(), context.getAttribute(AppServices.ATTR_HISTORICAL_VALIDATOR));
         assertEquals(TransactionManager.class, services.transactionManager().getClass());
         assertEquals(AuthService.class, services.authService().getClass());
         assertEquals(CareerOwnershipService.class, services.careerOwnershipService().getClass());
+        assertEquals(CareerService.class, services.careerService().getClass());
+        assertEquals(DemoMarketService.class, services.demoMarketService().getClass());
+        assertEquals(PortfolioService.class, services.portfolioService().getClass());
         assertEquals(TradeExecutionService.class, services.tradeExecutionService().getClass());
         assertEquals(HistoricalDataValidator.class, services.historicalDataValidator().getClass());
 

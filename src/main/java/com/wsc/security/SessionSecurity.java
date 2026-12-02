@@ -64,6 +64,12 @@ public final class SessionSecurity {
         }
     }
 
+    public static void setFlashError(HttpServletRequest req, String message) {
+        if (req != null && message != null) {
+            req.getSession(true).setAttribute(FLASH_ERROR_ATTR, message);
+        }
+    }
+
     public static String consumeFlashSuccess(HttpServletRequest req) {
         return consumeFlash(req, FLASH_SUCCESS_ATTR);
     }

@@ -2,10 +2,13 @@ package com.wsc.web;
 
 import com.wsc.auth.AuthService;
 import com.wsc.career.CareerOwnershipService;
+import com.wsc.career.CareerService;
 import com.wsc.common.tx.TransactionManager;
 import com.wsc.config.DatabaseConfig;
 import com.wsc.db.HikariDataSourceFactory;
 import com.wsc.ingestion.HistoricalDataValidator;
+import com.wsc.market.DemoMarketService;
+import com.wsc.portfolio.PortfolioService;
 import com.wsc.trading.TradeExecutionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,7 +61,10 @@ public class AppContextListener implements ServletContextListener {
         try {
             TransactionManager txManager = new TransactionManager(dataSource);
             AuthService authService = new AuthService(txManager);
-            CareerOwnershipService careerService = new CareerOwnershipService();
+            CareerOwnershipService ownershipService = new CareerOwnershipService();
+            DemoMarketService demoMarketService = new DemoMarketService(txManager);
+            CareerService careerService = new CareerService(txManager, ownershipService, demoMarketService);
+            PortfolioService portfolioService = new PortfolioService(txManager, careerService);
             TradeExecutionService tradeService = new TradeExecutionService(txManager);
             HistoricalDataValidator validator = new HistoricalDataValidator();
 
@@ -66,7 +72,10 @@ public class AppContextListener implements ServletContextListener {
                     dataSource,
                     txManager,
                     authService,
+                    ownershipService,
+                    demoMarketService,
                     careerService,
+                    portfolioService,
                     tradeService,
                     validator);
             AppServices.register(context, services);

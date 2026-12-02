@@ -2,8 +2,11 @@ package com.wsc.web;
 
 import com.wsc.auth.AuthService;
 import com.wsc.career.CareerOwnershipService;
+import com.wsc.career.CareerService;
 import com.wsc.common.tx.TransactionManager;
 import com.wsc.ingestion.HistoricalDataValidator;
+import com.wsc.market.DemoMarketService;
+import com.wsc.portfolio.PortfolioService;
 import com.wsc.trading.TradeExecutionService;
 
 import javax.servlet.ServletContext;
@@ -19,6 +22,9 @@ public record AppServices(
         TransactionManager transactionManager,
         AuthService authService,
         CareerOwnershipService careerOwnershipService,
+        DemoMarketService demoMarketService,
+        CareerService careerService,
+        PortfolioService portfolioService,
         TradeExecutionService tradeExecutionService,
         HistoricalDataValidator historicalDataValidator) {
 
@@ -27,6 +33,9 @@ public record AppServices(
     public static final String ATTR_TRANSACTION_MANAGER = "wsc.transactionManager";
     public static final String ATTR_AUTH_SERVICE = "wsc.authService";
     public static final String ATTR_CAREER_SERVICE = "wsc.careerOwnershipService";
+    public static final String ATTR_CAREER_APP_SERVICE = "wsc.careerService";
+    public static final String ATTR_MARKET_SERVICE = "wsc.demoMarketService";
+    public static final String ATTR_PORTFOLIO_SERVICE = "wsc.portfolioService";
     public static final String ATTR_TRADE_SERVICE = "wsc.tradeExecutionService";
     public static final String ATTR_HISTORICAL_VALIDATOR = "wsc.historicalDataValidator";
 
@@ -36,6 +45,9 @@ public record AppServices(
             ATTR_TRANSACTION_MANAGER,
             ATTR_AUTH_SERVICE,
             ATTR_CAREER_SERVICE,
+            ATTR_CAREER_APP_SERVICE,
+            ATTR_MARKET_SERVICE,
+            ATTR_PORTFOLIO_SERVICE,
             ATTR_TRADE_SERVICE,
             ATTR_HISTORICAL_VALIDATOR
     );
@@ -45,6 +57,9 @@ public record AppServices(
         Objects.requireNonNull(transactionManager, "transactionManager");
         Objects.requireNonNull(authService, "authService");
         Objects.requireNonNull(careerOwnershipService, "careerOwnershipService");
+        Objects.requireNonNull(demoMarketService, "demoMarketService");
+        Objects.requireNonNull(careerService, "careerService");
+        Objects.requireNonNull(portfolioService, "portfolioService");
         Objects.requireNonNull(tradeExecutionService, "tradeExecutionService");
         Objects.requireNonNull(historicalDataValidator, "historicalDataValidator");
     }
@@ -69,6 +84,9 @@ public record AppServices(
         context.setAttribute(ATTR_TRANSACTION_MANAGER, services.transactionManager());
         context.setAttribute(ATTR_AUTH_SERVICE, services.authService());
         context.setAttribute(ATTR_CAREER_SERVICE, services.careerOwnershipService());
+        context.setAttribute(ATTR_CAREER_APP_SERVICE, services.careerService());
+        context.setAttribute(ATTR_MARKET_SERVICE, services.demoMarketService());
+        context.setAttribute(ATTR_PORTFOLIO_SERVICE, services.portfolioService());
         context.setAttribute(ATTR_TRADE_SERVICE, services.tradeExecutionService());
         context.setAttribute(ATTR_HISTORICAL_VALIDATOR, services.historicalDataValidator());
     }
