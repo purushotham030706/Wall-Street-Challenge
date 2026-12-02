@@ -27,7 +27,7 @@ import java.util.Random;
 public class DemoMarketService {
 
     public static final LocalDate DEFAULT_BASE_DATE = LocalDate.of(2026, 12, 1);
-    private static final int INITIAL_SIM_SESSIONS = 30;
+    private static final int INITIAL_SIM_SESSIONS = 260;
     private static final long WORLD_SEED = 20261201L;
     private static final BigDecimal FLOOR_PRICE = new BigDecimal("5.0000");
 
