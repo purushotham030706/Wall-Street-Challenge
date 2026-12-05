@@ -4,9 +4,10 @@ import com.mysql.cj.jdbc.MysqlDataSource;
 import com.wsc.bootstrap.AdminBootstrap;
 import com.wsc.career.CareerOwnershipService;
 import com.wsc.common.tx.TransactionManager;
+import com.wsc.config.DatabaseConfig;
 import com.wsc.trading.TradeExecutionService;
 import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -17,34 +18,60 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * JDBC integration validation against a fresh MySQL 8.0.19+ database
+ * JDBC integration validation against an isolated MySQL 8.0.19+ test database (e.g. wsc_test)
  * initialized with schema.sql and seed.sql.
- * Set WSC_TEST_DB_URL, WSC_TEST_DB_USER, WSC_TEST_DB_PASSWORD to execute.
+ * Requires WSC_TEST_DB_URL, WSC_TEST_DB_USER, and WSC_TEST_DB_PASSWORD via DatabaseConfig.loadTest().
  */
 class DatabaseValidationIT {
 
     private static MysqlDataSource dataSource;
     private static TransactionManager txManager;
 
-    @BeforeAll
-    static void init() {
-        String url = System.getenv("WSC_TEST_DB_URL");
-        String user = System.getenv("WSC_TEST_DB_USER");
-        String pass = System.getenv("WSC_TEST_DB_PASSWORD");
-        Assumptions.assumeTrue(url != null && !url.isBlank(), "WSC_TEST_DB_URL not set; skipping live MySQL IT");
+    /**
+     * Checked in @BeforeEach (rather than @BeforeAll) so JUnit 5 discovers and reports
+     * every @Test method as skipped when WSC_TEST_DB_* is unset, instead of aborting the
+     * test class with 0 discovered tests in Maven Failsafe.
+     */
+    @BeforeEach
+    void init() {
+        Optional<DatabaseConfig.DbSettings> maybeSettings = new DatabaseConfig().loadTestIfConfigured();
+        Assumptions.assumeTrue(
+                maybeSettings.isPresent(),
+                "Test database not configured (WSC_TEST_DB_* unset); skipping live MySQL integration tests");
 
-        dataSource = new MysqlDataSource();
-        dataSource.setURL(url);
-        dataSource.setUser(user);
-        dataSource.setPassword(pass);
-        txManager = new TransactionManager(dataSource);
+        if (dataSource == null) {
+            DatabaseConfig.DbSettings settings = maybeSettings.get();
+            dataSource = new MysqlDataSource();
+            dataSource.setURL(settings.jdbcUrl());
+            dataSource.setUser(settings.username());
+            dataSource.setPassword(settings.password());
+            txManager = new TransactionManager(dataSource);
+        }
+    }
+
+    @Test
+    void verifiesConnectedTestDatabaseUserAndDeniesDevelopmentSchemaAccess() throws SQLException {
+        try (Connection conn = dataSource.getConnection();
+             Statement st = conn.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT DATABASE(), CURRENT_USER()")) {
+                assertTrue(rs.next());
+                String dbName = rs.getString(1);
+                String currentUser = rs.getString(2);
+                assertFalse("wsc".equalsIgnoreCase(dbName), "Integration tests must never connect to 'wsc'");
+                assertFalse(currentUser != null && currentUser.toLowerCase().startsWith("root@"),
+                        "Integration tests must not run as root");
+            }
+            assertThrows(SQLException.class, () -> st.executeQuery("SELECT 1 FROM wsc.role LIMIT 1"));
+        }
     }
 
     @Test
