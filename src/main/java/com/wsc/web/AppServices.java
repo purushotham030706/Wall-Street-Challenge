@@ -1,12 +1,15 @@
 package com.wsc.web;
 
+import com.wsc.ai.AiCompetitorService;
 import com.wsc.auth.AuthService;
 import com.wsc.career.CareerOwnershipService;
 import com.wsc.career.CareerService;
 import com.wsc.common.tx.TransactionManager;
+import com.wsc.fx.FxService;
 import com.wsc.ingestion.HistoricalDataValidator;
 import com.wsc.market.DemoMarketService;
 import com.wsc.portfolio.PortfolioService;
+import com.wsc.season.SeasonLeaderboardService;
 import com.wsc.trading.TradeExecutionService;
 
 import javax.servlet.ServletContext;
@@ -26,7 +29,10 @@ public record AppServices(
         CareerService careerService,
         PortfolioService portfolioService,
         TradeExecutionService tradeExecutionService,
-        HistoricalDataValidator historicalDataValidator) {
+        HistoricalDataValidator historicalDataValidator,
+        FxService fxService,
+        AiCompetitorService aiCompetitorService,
+        SeasonLeaderboardService seasonLeaderboardService) {
 
     public static final String CONTEXT_KEY = AppServices.class.getName();
     public static final String ATTR_DATA_SOURCE = "wsc.dataSource";

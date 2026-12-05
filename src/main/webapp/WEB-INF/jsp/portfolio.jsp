@@ -102,18 +102,62 @@
 
             <section class="ws-panel">
                 <div class="ws-panel-header">
-                    <h2 class="ws-panel-title">Allocation by Instrument</h2>
-                    <span class="ws-pill">WEIGHT %</span>
+                    <h2 class="ws-panel-title">Risk &amp; Exposure Analytics</h2>
+                    <span class="ws-pill">SNAPSHOT-BACKED</span>
                 </div>
+                <div class="kv-line">
+                    <span class="muted">Cumulative Return</span>
+                    <span class="mono ${portfolio.riskMetrics().cumulativeReturnPct() >= 0 ? 'pos' : 'neg'}">
+                        <c:if test="${portfolio.riskMetrics().cumulativeReturnPct() >= 0}">+</c:if><fmt:formatNumber value="${portfolio.riskMetrics().cumulativeReturnPct()}" minFractionDigits="2" maxFractionDigits="2"/>%
+                    </span>
+                </div>
+                <div class="kv-line">
+                    <span class="muted">Max Drawdown</span>
+                    <span class="mono neg">-<fmt:formatNumber value="${portfolio.riskMetrics().maxDrawdownPct()}" minFractionDigits="2" maxFractionDigits="2"/>%</span>
+                </div>
+                <div class="kv-line">
+                    <span class="muted">Annualized Volatility</span>
+                    <span class="mono">
+                        <c:choose>
+                            <c:when test="${not empty portfolio.riskMetrics().annualizedVolatilityPct()}"><fmt:formatNumber value="${portfolio.riskMetrics().annualizedVolatilityPct()}" minFractionDigits="2" maxFractionDigits="2"/>%</c:when>
+                            <c:otherwise>N/A</c:otherwise>
+                        </c:choose>
+                    </span>
+                </div>
+                <div class="kv-line">
+                    <span class="muted">Sharpe Ratio (Rf=6.5%)</span>
+                    <span class="mono">
+                        <c:choose>
+                            <c:when test="${not empty portfolio.riskMetrics().sharpeRatio()}"><fmt:formatNumber value="${portfolio.riskMetrics().sharpeRatio()}" minFractionDigits="2" maxFractionDigits="2"/></c:when>
+                            <c:otherwise>N/A</c:otherwise>
+                        </c:choose>
+                    </span>
+                </div>
+                <div class="hint" style="margin:8px 0 12px;"><c:out value="${portfolio.riskMetrics().assumptionNote()}"/></div>
+
+                <div class="ws-panel-title" style="margin-bottom:6px;">Currency Exposure (INR Base)</div>
+                <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;">
+                    <c:forEach var="ce" items="${portfolio.currencyExposures()}">
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:11px;">
+                                <span class="mono" style="font-weight:700;"><c:out value="${ce.symbol()}"/></span>
+                                <span class="mono"><fmt:formatNumber value="${ce.weightPct()}" minFractionDigits="1" maxFractionDigits="1"/>%</span>
+                            </div>
+                            <div class="alloc-bar-track"><div class="alloc-bar-fill" style="width:${ce.weightPct()}%; background:var(--accent-blue);"></div></div>
+                        </div>
+                    </c:forEach>
+                </div>
+
+                <div class="ws-panel-title" style="margin-bottom:6px;">Allocation by Instrument</div>
                 <c:choose>
                     <c:when test="${empty portfolio.allocations()}">
-                        <p class="muted" style="margin: 18px 0;">No active equity or ETF positions held.</p>
+                        <p class="muted" style="margin: 6px 0;">No active equity or ETF positions held.</p>
                     </c:when>
                     <c:otherwise>
-                        <div style="display:flex; flex-direction:column; gap:10px;">
+                        <div style="display:flex; flex-direction:column; gap:8px;">
                             <c:forEach var="a" items="${portfolio.allocations()}">
                                 <div>
-                                    <div style="display:flex; justify-content:space-between; font-size:12px;">
+                                    <div style="display:flex; justify-content:space-between; font-size:11px;">
                                         <span class="mono" style="font-weight:700;"><c:out value="${a.symbol()}"/></span>
                                         <span class="mono">
                                             &#8377;<fmt:formatNumber value="${a.value()}" type="number" minFractionDigits="0" maxFractionDigits="0"/>

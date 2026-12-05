@@ -2,6 +2,7 @@ package com.wsc.trading;
 
 import com.wsc.common.money.MoneyMath;
 import com.wsc.common.tx.TransactionManager;
+import com.wsc.fx.FxService;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -47,9 +48,15 @@ public final class TradeExecutionService {
     }
 
     private final TransactionManager txManager;
+    private final FxService fxService;
 
     public TradeExecutionService(TransactionManager txManager) {
+        this(txManager, new FxService(Objects.requireNonNull(txManager, "txManager")));
+    }
+
+    public TradeExecutionService(TransactionManager txManager, FxService fxService) {
         this.txManager = Objects.requireNonNull(txManager, "txManager");
+        this.fxService = Objects.requireNonNull(fxService, "fxService");
     }
 
     public ExecutionResult executePlayerMarketOrder(TradeRequest req) throws SQLException {
@@ -111,6 +118,16 @@ public final class TradeExecutionService {
             }
         }
 
+        return executeForAccountInConnection(conn, accountId, baseCurrency, pricePathId, simDate, req);
+    }
+
+    public ExecutionResult executeForAccountInConnection(
+            Connection conn,
+            long accountId,
+            String baseCurrency,
+            long pricePathId,
+            LocalDate simDate,
+            TradeRequest req) throws SQLException {
         // Check idempotency
         String dupSql = "SELECT id, status, rejection_reason, avg_fill_price, fee_total FROM trade_order WHERE trading_account_id = ? AND client_request_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(dupSql)) {
@@ -134,7 +151,7 @@ public final class TradeExecutionService {
 
         long orderId = insertPendingOrder(conn, accountId, req, simDate);
 
-        // Lock wallet in baseCurrency (MVP: INR)
+        // Lock wallet in baseCurrency (INR)
         long walletId;
         BigDecimal availableBalance;
         String walletSql = """
@@ -162,10 +179,23 @@ public final class TradeExecutionService {
                     null, null, BigDecimal.ZERO, null, availableBalance);
         }
 
-        BigDecimal fillPrice = MoneyMath.executionPrice(closePrice, req.side(), req.slippageBps());
-        BigDecimal gross = MoneyMath.grossAmount(fillPrice, req.quantity());
-        BigDecimal fee = MoneyMath.tradingFee(gross, req.feeRate(), req.feeMinAmount());
-        BigDecimal netCashEffect = MoneyMath.netCashEffect(req.side(), gross, fee);
+        String instrumentCurrency = loadInstrumentCurrency(conn, req.instrumentId(), baseCurrency);
+        BigDecimal fillPriceLocal = MoneyMath.executionPrice(closePrice, req.side(), req.slippageBps());
+        BigDecimal grossLocal = MoneyMath.grossAmount(fillPriceLocal, req.quantity());
+
+        BigDecimal fxRate = BigDecimal.ONE;
+        BigDecimal fillPriceBase = fillPriceLocal;
+        BigDecimal grossBase = grossLocal;
+        boolean crossCurrency = !instrumentCurrency.equalsIgnoreCase(baseCurrency);
+        if (crossCurrency) {
+            FxService.FxQuote quote = fxService.getRateInConnection(conn, instrumentCurrency, baseCurrency, simDate);
+            fxRate = quote.rate();
+            fillPriceBase = FxService.convertAmount(fillPriceLocal, fxRate);
+            grossBase = FxService.convertAmount(grossLocal, fxRate);
+        }
+
+        BigDecimal feeBase = MoneyMath.tradingFee(grossBase, req.feeRate(), req.feeMinAmount());
+        BigDecimal netCashEffect = MoneyMath.netCashEffect(req.side(), grossBase, feeBase);
         BigDecimal balanceAfter = MoneyMath.scaleMoney(availableBalance.add(netCashEffect));
 
         BigDecimal realizedPnl = null;
@@ -173,7 +203,7 @@ public final class TradeExecutionService {
             if (balanceAfter.compareTo(BigDecimal.ZERO) < 0) {
                 markOrderRejected(conn, orderId, "INSUFFICIENT_FUNDS");
                 return new ExecutionResult(orderId, null, "REJECTED", "INSUFFICIENT_FUNDS",
-                        fillPrice, gross, fee, netCashEffect, availableBalance);
+                        fillPriceBase, grossBase, feeBase, netCashEffect, availableBalance);
             }
             upsertBuyHolding(conn, accountId, req.instrumentId(), req.quantity(), netCashEffect.negate());
         } else {
@@ -181,20 +211,72 @@ public final class TradeExecutionService {
             if (holding == null || holding.quantity().compareTo(req.quantity()) < 0) {
                 markOrderRejected(conn, orderId, "INSUFFICIENT_HOLDINGS");
                 return new ExecutionResult(orderId, null, "REJECTED", "INSUFFICIENT_HOLDINGS",
-                        fillPrice, gross, fee, netCashEffect, availableBalance);
+                        fillPriceBase, grossBase, feeBase, netCashEffect, availableBalance);
             }
             BigDecimal costRemoved = MoneyMath.costRemovedOnSell(holding.costBasisTotal(), holding.quantity(), req.quantity());
             realizedPnl = MoneyMath.realizedPnl(netCashEffect, costRemoved);
             updateSellHolding(conn, holding.id(), req.quantity(), costRemoved, realizedPnl);
         }
 
-        updateWalletBalance(conn, walletId, balanceAfter);
-        long tradeId = insertTrade(conn, orderId, accountId, req, fillPrice, gross, fee, netCashEffect, realizedPnl, baseCurrency, simDate);
-        String entryType = "BUY".equals(req.side()) ? "TRADE_BUY" : "TRADE_SELL";
-        insertSingleLedgerEntry(conn, walletId, entryType, netCashEffect, balanceAfter, tradeId, simDate, req.side() + " fill");
-        markOrderFilled(conn, orderId, req.quantity(), fillPrice, fee);
+        if (crossCurrency) {
+            insertFxConversion(conn, accountId, req.side(), baseCurrency, instrumentCurrency,
+                    grossBase, grossLocal, fxRate, simDate);
+        }
 
-        return new ExecutionResult(orderId, tradeId, "FILLED", null, fillPrice, gross, fee, netCashEffect, balanceAfter);
+        updateWalletBalance(conn, walletId, balanceAfter);
+        long tradeId = insertTrade(conn, orderId, accountId, req, fillPriceBase, grossBase, feeBase, netCashEffect, realizedPnl, baseCurrency, simDate);
+        String entryType = "BUY".equals(req.side()) ? "TRADE_BUY" : "TRADE_SELL";
+        String memo = crossCurrency
+                ? req.side() + " fill (" + instrumentCurrency + "->" + baseCurrency + " @" + fxRate.stripTrailingZeros().toPlainString() + ")"
+                : req.side() + " fill";
+        insertSingleLedgerEntry(conn, walletId, entryType, netCashEffect, balanceAfter, tradeId, simDate, memo);
+        markOrderFilled(conn, orderId, req.quantity(), fillPriceBase, feeBase);
+
+        return new ExecutionResult(orderId, tradeId, "FILLED", null, fillPriceBase, grossBase, feeBase, netCashEffect, balanceAfter);
+    }
+
+    private static String loadInstrumentCurrency(Connection conn, long instrumentId, String fallback) throws SQLException {
+        String sql = "SELECT currency_code FROM instrument WHERE id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, instrumentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("currency_code") : fallback;
+            }
+        }
+    }
+
+    private static void insertFxConversion(
+            Connection conn,
+            long accountId,
+            String side,
+            String baseCurrency,
+            String instrumentCurrency,
+            BigDecimal baseAmount,
+            BigDecimal localAmount,
+            BigDecimal rate,
+            LocalDate simDate) throws SQLException {
+        String fromCcy = "BUY".equals(side) ? baseCurrency : instrumentCurrency;
+        String toCcy = "BUY".equals(side) ? instrumentCurrency : baseCurrency;
+        BigDecimal fromAmt = "BUY".equals(side) ? baseAmount : localAmount;
+        BigDecimal toAmt = "BUY".equals(side) ? localAmount : baseAmount;
+        BigDecimal effRate = "BUY".equals(side)
+                ? BigDecimal.ONE.divide(rate, 8, java.math.RoundingMode.HALF_UP)
+                : rate;
+        String sql = """
+                INSERT INTO fx_conversion
+                  (trading_account_id, from_currency, to_currency, from_amount, to_amount, rate, fee_amount, sim_date)
+                VALUES (?, ?, ?, ?, ?, ?, 0.0000, ?)
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, accountId);
+            ps.setString(2, fromCcy);
+            ps.setString(3, toCcy);
+            ps.setBigDecimal(4, MoneyMath.scaleMoney(fromAmt));
+            ps.setBigDecimal(5, MoneyMath.scaleMoney(toAmt));
+            ps.setBigDecimal(6, effRate);
+            ps.setObject(7, simDate);
+            ps.executeUpdate();
+        }
     }
 
     private record HoldingRow(long id, BigDecimal quantity, BigDecimal costBasisTotal) {

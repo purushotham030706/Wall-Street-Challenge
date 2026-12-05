@@ -2,6 +2,7 @@ package com.wsc.portfolio;
 
 import com.wsc.career.CareerService;
 import com.wsc.common.tx.TransactionManager;
+import com.wsc.fx.FxService;
 import com.wsc.market.DemoMarketService;
 
 import java.math.BigDecimal;
@@ -12,7 +13,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -36,7 +39,17 @@ public class PortfolioService {
             BigDecimal currentValue,
             BigDecimal unrealizedPnl,
             BigDecimal unrealizedPnlPct,
-            BigDecimal realizedPnl) {
+            BigDecimal realizedPnl,
+            String currencyCode,
+            String sectorName) {
+    }
+
+    public record RiskMetrics(
+            BigDecimal cumulativeReturnPct,
+            BigDecimal maxDrawdownPct,
+            BigDecimal annualizedVolatilityPct,
+            BigDecimal sharpeRatio,
+            String assumptionNote) {
     }
 
     public record AllocationSlice(String symbol, BigDecimal value, BigDecimal weightPct) {
@@ -84,16 +97,25 @@ public class PortfolioService {
             BigDecimal realizedPnl,
             List<HoldingView> holdings,
             List<AllocationSlice> allocations,
+            List<AllocationSlice> sectorAllocations,
+            List<AllocationSlice> currencyExposures,
+            RiskMetrics riskMetrics,
             List<SnapshotPoint> snapshots,
             List<RecentTradeView> recentTrades) {
     }
 
     private final TransactionManager txManager;
     private final CareerService careerService;
+    private final FxService fxService;
 
     public PortfolioService(TransactionManager txManager, CareerService careerService) {
+        this(txManager, careerService, new FxService(Objects.requireNonNull(txManager, "txManager")));
+    }
+
+    public PortfolioService(TransactionManager txManager, CareerService careerService, FxService fxService) {
         this.txManager = Objects.requireNonNull(txManager, "txManager");
         this.careerService = Objects.requireNonNull(careerService, "careerService");
+        this.fxService = Objects.requireNonNull(fxService, "fxService");
     }
 
     public Optional<PortfolioSummary> getPortfolioSummary(long userId) throws SQLException {
@@ -104,7 +126,7 @@ public class PortfolioService {
         CareerService.CareerSummary career = maybeCareer.get();
 
         return Optional.of(txManager.inTransaction(conn -> {
-            List<HoldingView> holdings = loadHoldings(conn, career.tradingAccountId(), career.simulationId());
+            List<HoldingView> holdings = loadHoldings(conn, career.tradingAccountId(), career.simulationId(), career.simDate(), fxService);
             List<RecentTradeView> recentTrades = loadRecentTrades(conn, career.tradingAccountId(), 25);
             List<SnapshotPoint> snapshots = loadSnapshots(conn, career.tradingAccountId());
 
@@ -123,6 +145,12 @@ public class PortfolioService {
             }
 
             List<AllocationSlice> allocations = new ArrayList<>();
+            Map<String, BigDecimal> sectorMap = new LinkedHashMap<>();
+            Map<String, BigDecimal> ccyMap = new LinkedHashMap<>();
+            BigDecimal cash = career.availableCash().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal totalValue = cash.add(holdingsTotal).setScale(2, RoundingMode.HALF_UP);
+            ccyMap.put("INR", cash);
+
             if (holdingsTotal.compareTo(BigDecimal.ZERO) > 0) {
                 for (HoldingView h : holdings) {
                     if (h.quantity().compareTo(BigDecimal.ZERO) > 0 && h.currentValue().compareTo(BigDecimal.ZERO) > 0) {
@@ -130,12 +158,15 @@ public class PortfolioService {
                                 .multiply(new BigDecimal("100"))
                                 .divide(holdingsTotal, 2, RoundingMode.HALF_UP);
                         allocations.add(new AllocationSlice(h.symbol(), h.currentValue(), weight));
+                        sectorMap.merge(h.sectorName(), h.currentValue(), BigDecimal::add);
+                        ccyMap.merge(h.currencyCode(), h.currentValue(), BigDecimal::add);
                     }
                 }
             }
 
-            BigDecimal cash = career.availableCash().setScale(2, RoundingMode.HALF_UP);
-            BigDecimal totalValue = cash.add(holdingsTotal).setScale(2, RoundingMode.HALF_UP);
+            List<AllocationSlice> sectorAllocations = toSlices(sectorMap, holdingsTotal);
+            List<AllocationSlice> currencyExposures = toSlices(ccyMap, totalValue);
+            RiskMetrics riskMetrics = computeRiskMetrics(career.startingBalance(), totalValue, snapshots);
 
             return new PortfolioSummary(
                     career,
@@ -148,6 +179,9 @@ public class PortfolioService {
                     realizedTotal,
                     holdings,
                     allocations,
+                    sectorAllocations,
+                    currencyExposures,
+                    riskMetrics,
                     snapshots,
                     recentTrades);
         }));
@@ -231,16 +265,108 @@ public class PortfolioService {
         });
     }
 
-    private static List<HoldingView> loadHoldings(Connection conn, long accountId, long simulationId)
+    private static List<AllocationSlice> toSlices(Map<String, BigDecimal> map, BigDecimal denom) {
+        List<AllocationSlice> list = new ArrayList<>();
+        if (denom == null || denom.compareTo(BigDecimal.ZERO) <= 0) {
+            return list;
+        }
+        for (Map.Entry<String, BigDecimal> e : map.entrySet()) {
+            BigDecimal val = e.getValue().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal wt = val.multiply(new BigDecimal("100")).divide(denom, 2, RoundingMode.HALF_UP);
+            list.add(new AllocationSlice(e.getKey(), val, wt));
+        }
+        return list;
+    }
+
+    public static RiskMetrics computeRiskMetrics(
+            BigDecimal startingCapital,
+            BigDecimal currentTotalValue,
+            List<SnapshotPoint> snapshots) {
+        BigDecimal cumRet = (startingCapital != null && startingCapital.compareTo(BigDecimal.ZERO) > 0)
+                ? currentTotalValue.subtract(startingCapital)
+                        .multiply(new BigDecimal("100"))
+                        .divide(startingCapital, 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+        if (snapshots == null || snapshots.size() < 2) {
+            return new RiskMetrics(
+                    cumRet,
+                    BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                    null,
+                    null,
+                    "Advance at least 2 simulated sessions to compute historical volatility and Sharpe ratio.");
+        }
+
+        double peak = snapshots.get(0).netWorth().doubleValue();
+        double maxDd = 0.0;
+        List<Double> dailyRets = new ArrayList<>();
+        for (int i = 0; i < snapshots.size(); i++) {
+            double nw = snapshots.get(i).netWorth().doubleValue();
+            if (nw > peak) {
+                peak = nw;
+            }
+            if (peak > 0) {
+                double dd = ((peak - nw) / peak) * 100.0;
+                if (dd > maxDd) {
+                    maxDd = dd;
+                }
+            }
+            if (i > 0) {
+                double prev = snapshots.get(i - 1).netWorth().doubleValue();
+                if (prev > 0) {
+                    dailyRets.add((nw - prev) / prev);
+                }
+            }
+        }
+
+        if (dailyRets.size() < 2) {
+            return new RiskMetrics(
+                    cumRet,
+                    BigDecimal.valueOf(maxDd).setScale(2, RoundingMode.HALF_UP),
+                    null,
+                    null,
+                    "Need at least 3 daily snapshots for annualized volatility and Sharpe ratio.");
+        }
+
+        double mean = dailyRets.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+        double var = 0.0;
+        for (double r : dailyRets) {
+            double d = r - mean;
+            var += d * d;
+        }
+        double dailyStd = Math.sqrt(var / (dailyRets.size() - 1));
+        double annVolPct = dailyStd * Math.sqrt(252.0) * 100.0;
+        double annRet = mean * 252.0;
+        double rf = 0.065; // 6.5% annualized risk-free benchmark assumption
+        BigDecimal sharpe = annVolPct > 1e-6
+                ? BigDecimal.valueOf((annRet - rf) / (annVolPct / 100.0)).setScale(2, RoundingMode.HALF_UP)
+                : null;
+
+        return new RiskMetrics(
+                cumRet,
+                BigDecimal.valueOf(maxDd).setScale(2, RoundingMode.HALF_UP),
+                BigDecimal.valueOf(annVolPct).setScale(2, RoundingMode.HALF_UP),
+                sharpe,
+                "Annualized (252 trading days) using stored daily portfolio snapshots; risk-free rate = 6.5% p.a.");
+    }
+
+    private static List<HoldingView> loadHoldings(
+            Connection conn,
+            long accountId,
+            long simulationId,
+            LocalDate simDate,
+            FxService fxService)
             throws SQLException {
         String sql = """
                 SELECT i.id AS instrument_id, i.symbol, i.name, ex.code AS exchange_code,
+                       i.currency_code, COALESCE(sec.name, 'Other') AS sector_name,
                        h.quantity, h.cost_basis_total, h.realized_pnl,
                        COALESCE(b.close_price, 0.0000) AS close_price,
                        COALESCE(prev.close_price, b.close_price, 0.0000) AS prev_close
                 FROM holding h
                 JOIN instrument i ON i.id = h.instrument_id
                 JOIN exchange ex ON ex.id = i.exchange_id
+                LEFT JOIN sector sec ON sec.id = i.sector_id
                 JOIN simulation s ON s.id = ?
                 LEFT JOIN price_path_bar b
                   ON b.price_path_id = s.price_path_id AND b.instrument_id = i.id AND b.bar_date = s.sim_date
@@ -262,8 +388,15 @@ public class PortfolioService {
                     BigDecimal qty = rs.getBigDecimal("quantity");
                     BigDecimal costBasis = rs.getBigDecimal("cost_basis_total").setScale(2, RoundingMode.HALF_UP);
                     BigDecimal realized = rs.getBigDecimal("realized_pnl").setScale(2, RoundingMode.HALF_UP);
-                    BigDecimal curPrice = rs.getBigDecimal("close_price").setScale(2, RoundingMode.HALF_UP);
-                    BigDecimal prevPrice = rs.getBigDecimal("prev_close").setScale(2, RoundingMode.HALF_UP);
+                    String ccy = rs.getString("currency_code");
+                    String sector = rs.getString("sector_name");
+
+                    BigDecimal fxRate = "INR".equalsIgnoreCase(ccy)
+                            ? BigDecimal.ONE
+                            : fxService.getRateInConnection(conn, ccy, "INR", simDate).rate();
+
+                    BigDecimal curPrice = rs.getBigDecimal("close_price").multiply(fxRate).setScale(2, RoundingMode.HALF_UP);
+                    BigDecimal prevPrice = rs.getBigDecimal("prev_close").multiply(fxRate).setScale(2, RoundingMode.HALF_UP);
 
                     if (qty.compareTo(BigDecimal.ZERO) <= 0 && realized.compareTo(BigDecimal.ZERO) == 0) {
                         continue;
@@ -294,7 +427,9 @@ public class PortfolioService {
                             currentVal,
                             unrealized,
                             unrealizedPct,
-                            realized));
+                            realized,
+                            ccy,
+                            sector));
                 }
             }
         }

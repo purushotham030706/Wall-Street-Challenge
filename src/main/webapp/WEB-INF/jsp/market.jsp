@@ -1,8 +1,9 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
-<c:set var="activeNav" value="${viewMode eq 'watchlist' ? 'watchlist' : 'market'}"/>
+<c:set var="activeNav" value="${viewMode eq 'watchlist' ? 'watchlist' : (marketScope eq 'GLOBAL' ? 'market-global' : 'market-india')}"/>
 <c:set var="nextDir" value="${sortDir eq 'asc' ? 'desc' : 'asc'}"/>
+<c:set var="marketPath" value="${marketScope eq 'GLOBAL' ? '/app/market/global' : '/app/market/india'}"/>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,6 +25,29 @@
         <c:if test="${not empty errorMessage}">
             <div class="alert alert-error"><c:out value="${errorMessage}"/></div>
         </c:if>
+
+        <!-- Market Desk Switcher & Exchange Session Status Strip -->
+        <div class="ws-panel" style="margin-bottom: 14px; padding: 10px 14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <a href="${pageContext.request.contextPath}/app/market/india"
+                       class="${marketScope ne 'GLOBAL' ? 'btn-amber' : 'btn-secondary'}" style="text-decoration:none;">
+                        India Desk (NSE/BSE &middot; INR)
+                    </a>
+                    <a href="${pageContext.request.contextPath}/app/market/global"
+                       class="${marketScope eq 'GLOBAL' ? 'btn-primary' : 'btn-secondary'}" style="text-decoration:none;">
+                        Global Desk (US/UK/JP/HK &middot; Multi-FX)
+                    </a>
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <c:forEach var="ex" items="${exchangeStatuses}">
+                        <span class="ws-pill ${ex.openNow() ? 'session-pill-open' : 'session-pill-closed'}">
+                            <strong><c:out value="${ex.exchangeCode()}"/></strong>: <c:out value="${ex.sessionLabel()}"/> (<c:out value="${ex.localTimeFormatted()}"/>)
+                        </span>
+                    </c:forEach>
+                </div>
+            </div>
+        </div>
 
         <!-- Benchmark Indices Strip -->
         <c:if test="${not empty indices}">
@@ -104,16 +128,33 @@
                             <h2 class="ws-panel-title">
                                 <c:choose>
                                     <c:when test="${viewMode eq 'watchlist'}">Desk Watchlist &amp; Positions</c:when>
+                                    <c:when test="${marketScope eq 'GLOBAL'}">Global Market Universe (<c:out value="${quotes.size()}"/>)</c:when>
                                     <c:otherwise>Indian Market Universe (<c:out value="${quotes.size()}"/>)</c:otherwise>
                                 </c:choose>
                             </h2>
                         </div>
                         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                            <form action="${pageContext.request.contextPath}/app/market" method="get" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0;">
+                            <form action="${pageContext.request.contextPath}${marketPath}" method="get" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:0;">
                                 <c:if test="${viewMode eq 'watchlist'}">
                                     <input type="hidden" name="view" value="watchlist">
                                 </c:if>
-                                <input type="text" name="q" class="ws-input" style="width: 165px;" placeholder="Symbol or company..." value="<c:out value='${searchQuery}'/>">
+                                <input type="text" name="q" class="ws-input" style="width: 150px;" placeholder="Symbol or company..." value="<c:out value='${searchQuery}'/>">
+                                <select name="exchange" class="ws-input" style="width: auto;">
+                                    <option value="ALL" ${exchangeFilter eq 'ALL' ? 'selected' : ''}>All Exchanges</option>
+                                    <c:choose>
+                                        <c:when test="${marketScope eq 'GLOBAL'}">
+                                            <option value="NASDAQ" ${exchangeFilter eq 'NASDAQ' ? 'selected' : ''}>NASDAQ</option>
+                                            <option value="NYSE" ${exchangeFilter eq 'NYSE' ? 'selected' : ''}>NYSE</option>
+                                            <option value="LSE" ${exchangeFilter eq 'LSE' ? 'selected' : ''}>LSE</option>
+                                            <option value="TSE" ${exchangeFilter eq 'TSE' ? 'selected' : ''}>TSE</option>
+                                            <option value="HKEX" ${exchangeFilter eq 'HKEX' ? 'selected' : ''}>HKEX</option>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <option value="NSE" ${exchangeFilter eq 'NSE' ? 'selected' : ''}>NSE</option>
+                                            <option value="BSE" ${exchangeFilter eq 'BSE' ? 'selected' : ''}>BSE</option>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </select>
                                 <select name="type" class="ws-input" style="width: auto;">
                                     <option value="ALL" ${typeFilter eq 'ALL' ? 'selected' : ''}>All Types</option>
                                     <option value="EQUITY" ${typeFilter eq 'EQUITY' ? 'selected' : ''}>Equity</option>
@@ -127,7 +168,7 @@
                                     </c:forEach>
                                 </select>
                                 <button type="submit" class="btn-secondary">Filter</button>
-                                <a href="${pageContext.request.contextPath}/app/market${viewMode eq 'watchlist' ? '?view=watchlist' : ''}" class="btn-secondary">Reset</a>
+                                <a href="${pageContext.request.contextPath}${marketPath}${viewMode eq 'watchlist' ? '?view=watchlist' : ''}" class="btn-secondary">Reset</a>
                             </form>
                             <button type="button" id="live-sim-toggle" class="btn-secondary" title="Auto-advance simulated sessions every 3 seconds">Live Sim: OFF</button>
                             <form action="${pageContext.request.contextPath}/app/advance-day" method="post" style="margin:0;">
@@ -241,11 +282,14 @@
                             <label for="order-instrument-select">Instrument</label>
                             <select id="order-instrument-select" name="instrumentId" required>
                                 <c:forEach var="tq" items="${allTradableQuotes}">
+                                    <c:set var="fxObj" value="${fxRates[tq.currencyCode()]}"/>
                                     <option value="${tq.instrumentId()}"
                                             data-price="${tq.currentPrice()}"
                                             data-held="${tq.heldQuantity()}"
+                                            data-ccy="${tq.currencyCode()}"
+                                            data-fx="${not empty fxObj ? fxObj.rate() : 1}"
                                             ${tq.instrumentId() eq selectedInstrumentId ? 'selected' : ''}>
-                                        <c:out value="${tq.symbol()}"/> — &#8377;<fmt:formatNumber value="${tq.currentPrice()}" type="number" minFractionDigits="2" maxFractionDigits="2"/>
+                                        <c:out value="${tq.symbol()}"/> (<c:out value="${tq.exchangeCode()}"/>) — <fmt:formatNumber value="${tq.currentPrice()}" type="number" minFractionDigits="2" maxFractionDigits="2"/> <c:out value="${tq.currencyCode()}"/>
                                     </option>
                                 </c:forEach>
                             </select>
@@ -258,15 +302,19 @@
 
                         <div class="order-summary-box">
                             <div class="kv-line">
-                                <span class="muted">Sim Price</span>
+                                <span class="muted">Sim Price (Local)</span>
                                 <span id="order-sim-price" class="mono">--</span>
+                            </div>
+                            <div class="kv-line">
+                                <span class="muted">FX Rate to INR</span>
+                                <span id="order-fx-rate" class="mono">1.0000</span>
                             </div>
                             <div class="kv-line">
                                 <span class="muted">Held Qty</span>
                                 <span id="order-held-qty" class="mono">0</span>
                             </div>
                             <div class="kv-line">
-                                <span class="muted">Est. Value</span>
+                                <span class="muted">Est. Value (INR)</span>
                                 <span id="order-est-value" class="mono">--</span>
                             </div>
                             <div class="kv-line">
@@ -274,7 +322,7 @@
                                 <span id="order-est-fee" class="mono">--</span>
                             </div>
                             <div class="kv-line" style="border-top: 1px solid var(--border-hairline); padding-top: 6px; margin-top: 6px;">
-                                <span class="muted">Est. Cash After</span>
+                                <span class="muted">Est. Cash After (INR)</span>
                                 <span id="order-est-rem" class="mono" style="font-weight: 700;">--</span>
                             </div>
                         </div>
@@ -389,6 +437,7 @@
     window.WSC_MARKET_CONFIG = {
         selectedInstrumentId: ${selectedInstrumentId},
         availableCash: ${career.availableCash()},
+        marketScope: "${marketScope}",
         chartEndpoint: "${pageContext.request.contextPath}/app/api/chart-data",
         tickEndpoint: "${pageContext.request.contextPath}/app/api/sim-tick",
         csrfToken: "<c:out value='${csrfToken}'/>"

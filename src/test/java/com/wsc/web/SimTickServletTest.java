@@ -61,7 +61,10 @@ class SimTickServletTest {
             }
 
             @Override
-            public List<MarketQuote> listMarketQuotes(long userId, String search, String type, String sector, String sortBy, String sortDir) {
+            public List<MarketQuote> listMarketQuotes(
+                    long userId,
+                    com.wsc.market.MarketSessionService.MarketScope scope,
+                    String search, String exch, String type, String sector, String sortBy, String sortDir) {
                 return List.of(new MarketQuote(
                         1L, "RELIANCE", "Reliance Industries Ltd", "EQUITY", "NSE", "Energy", true,
                         new BigDecimal("2950.00"), new BigDecimal("2900.00"), new BigDecimal("50.00"),

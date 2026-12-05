@@ -3,16 +3,21 @@
     <div>
         <div class="ws-nav-section">Workstation</div>
         <a href="${pageContext.request.contextPath}/app/home" class="ws-nav-link ${activeNav eq 'home' ? 'active' : ''}">Overview</a>
-        <a href="${pageContext.request.contextPath}/app/market" class="ws-nav-link ${activeNav eq 'market' ? 'active' : ''}">Markets</a>
+        <a href="${pageContext.request.contextPath}/app/market/india" class="ws-nav-link ${activeNav eq 'market-india' ? 'active' : ''}">Indian Market</a>
+        <a href="${pageContext.request.contextPath}/app/market/global" class="ws-nav-link ${activeNav eq 'market-global' ? 'active' : ''}">Global Market</a>
         <a href="${pageContext.request.contextPath}/app/market?view=watchlist" class="ws-nav-link ${activeNav eq 'watchlist' ? 'active' : ''}">Watchlist</a>
-        <a href="${pageContext.request.contextPath}/app/portfolio" class="ws-nav-link ${activeNav eq 'portfolio' ? 'active' : ''}">Portfolio</a>
-        <div class="ws-nav-section">Blotter</div>
+        <a href="${pageContext.request.contextPath}/app/portfolio" class="ws-nav-link ${activeNav eq 'portfolio' ? 'active' : ''}">Portfolio &amp; Risk</a>
+        <div class="ws-nav-section">Competition &amp; Blotter</div>
+        <a href="${pageContext.request.contextPath}/app/seasons" class="ws-nav-link ${activeNav eq 'seasons' ? 'active' : ''}">Seasons &amp; AI Rivals</a>
         <a href="${pageContext.request.contextPath}/app/orders" class="ws-nav-link ${activeNav eq 'orders' ? 'active' : ''}">Orders</a>
         <a href="${pageContext.request.contextPath}/app/history" class="ws-nav-link ${activeNav eq 'history' ? 'active' : ''}">Trade History</a>
         <a href="${pageContext.request.contextPath}/app/achievements" class="ws-nav-link ${activeNav eq 'achievements' ? 'active' : ''}">Achievements</a>
+        <div class="ws-nav-section">Public</div>
+        <a href="${pageContext.request.contextPath}/home" class="ws-nav-link">Landing Page</a>
+        <a href="${pageContext.request.contextPath}/leaderboard" class="ws-nav-link">Public Leaderboard</a>
     </div>
     <div style="padding: 8px 10px; border-top: 1px solid var(--border-hairline);">
-        <div class="hint" style="margin:0;">NSE / BSE India Equity Desk</div>
+        <div class="hint" style="margin:0;">India &amp; Global Multi-FX Desk</div>
         <div class="hint" style="margin:2px 0 0;">BigDecimal Precision</div>
     </div>
 </aside>

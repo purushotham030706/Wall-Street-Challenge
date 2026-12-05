@@ -97,7 +97,37 @@ public class DemoMarketService {
             Map.entry("SENSEX", new BigDecimal("79842.15")),
             Map.entry("NIFTYBANK", new BigDecimal("52140.80")),
             Map.entry("NIFTYIT", new BigDecimal("43680.25")),
-            Map.entry("NIFTYMID100", new BigDecimal("56420.10"))
+            Map.entry("NIFTYMID100", new BigDecimal("56420.10")),
+            Map.entry("AAPL", new BigDecimal("237.33")),
+            Map.entry("MSFT", new BigDecimal("428.50")),
+            Map.entry("NVDA", new BigDecimal("141.20")),
+            Map.entry("GOOGL", new BigDecimal("176.80")),
+            Map.entry("AMZN", new BigDecimal("212.40")),
+            Map.entry("META", new BigDecimal("592.10")),
+            Map.entry("TSLA", new BigDecimal("348.60")),
+            Map.entry("JPM", new BigDecimal("246.90")),
+            Map.entry("V", new BigDecimal("312.40")),
+            Map.entry("JNJ", new BigDecimal("154.20")),
+            Map.entry("SHEL", new BigDecimal("2540.00")),
+            Map.entry("AZN", new BigDecimal("10420.00")),
+            Map.entry("HSBA", new BigDecimal("742.50")),
+            Map.entry("ULVR", new BigDecimal("4580.00")),
+            Map.entry("BP", new BigDecimal("398.40")),
+            Map.entry("7203.T", new BigDecimal("2745.00")),
+            Map.entry("6758.T", new BigDecimal("3180.00")),
+            Map.entry("9984.T", new BigDecimal("9240.00")),
+            Map.entry("8306.T", new BigDecimal("1842.00")),
+            Map.entry("0700.HK", new BigDecimal("412.60")),
+            Map.entry("9988.HK", new BigDecimal("86.40")),
+            Map.entry("0005.HK", new BigDecimal("74.20")),
+            Map.entry("SPY", new BigDecimal("602.40")),
+            Map.entry("QQQ", new BigDecimal("514.80")),
+            Map.entry("SP500", new BigDecimal("6032.40")),
+            Map.entry("IXIC", new BigDecimal("19403.95")),
+            Map.entry("DJI", new BigDecimal("44910.65")),
+            Map.entry("FTSE100", new BigDecimal("8308.60")),
+            Map.entry("N225", new BigDecimal("39091.17")),
+            Map.entry("HSI", new BigDecimal("19550.29"))
     );
 
     public record WorldPathInfo(long pricePathId, LocalDate baseDate) {
@@ -116,7 +146,27 @@ public class DemoMarketService {
             BigDecimal absoluteChange,
             BigDecimal dailyChangePct,
             long volume,
-            BigDecimal heldQuantity) {
+            BigDecimal heldQuantity,
+            String countryCode,
+            String currencyCode) {
+        public MarketQuote(
+                long instrumentId,
+                String symbol,
+                String name,
+                String instrumentType,
+                String exchangeCode,
+                String sectorName,
+                boolean tradable,
+                BigDecimal currentPrice,
+                BigDecimal previousClose,
+                BigDecimal absoluteChange,
+                BigDecimal dailyChangePct,
+                long volume,
+                BigDecimal heldQuantity) {
+            this(instrumentId, symbol, name, instrumentType, exchangeCode, sectorName, tradable,
+                    currentPrice, previousClose, absoluteChange, dailyChangePct, volume, heldQuantity,
+                    "IN", "INR");
+        }
     }
 
     public record MarketMovers(
@@ -173,9 +223,14 @@ public class DemoMarketService {
     }
 
     private final TransactionManager txManager;
+    private volatile com.wsc.ai.AiCompetitorService aiCompetitorService;
 
     public DemoMarketService(TransactionManager txManager) {
         this.txManager = Objects.requireNonNull(txManager, "txManager");
+    }
+
+    public void setAiCompetitorService(com.wsc.ai.AiCompetitorService aiCompetitorService) {
+        this.aiCompetitorService = aiCompetitorService;
     }
 
     public WorldPathInfo ensureWorldPathAndBars(Connection conn) throws SQLException {
@@ -275,6 +330,9 @@ public class DemoMarketService {
                 ps.executeUpdate();
             }
 
+            if (aiCompetitorService != null) {
+                aiCompetitorService.runDailyDecisions(conn, simId, pathId, nextDate);
+            }
             recordPortfolioSnapshot(conn, accountId, pathId, nextDate);
             return nextDate;
         });
@@ -287,6 +345,18 @@ public class DemoMarketService {
     public List<MarketQuote> listMarketQuotes(
             long userId,
             String searchQuery,
+            String typeFilter,
+            String sectorFilter,
+            String sortBy,
+            String sortDir) throws SQLException {
+        return listMarketQuotes(userId, MarketSessionService.MarketScope.INDIA, searchQuery, "ALL", typeFilter, sectorFilter, sortBy, sortDir);
+    }
+
+    public List<MarketQuote> listMarketQuotes(
+            long userId,
+            MarketSessionService.MarketScope scope,
+            String searchQuery,
+            String exchangeFilter,
             String typeFilter,
             String sectorFilter,
             String sortBy,
@@ -315,9 +385,50 @@ public class DemoMarketService {
 
             ensureBaselineSessionHistory(conn, pathId, simDate);
             ensureBarsForDate(conn, pathId, simDate);
+            return queryQuotesInConnection(conn, pathId, simDate, accountId, scope, searchQuery, exchangeFilter, typeFilter, sectorFilter, sortBy, sortDir);
+        });
+    }
 
+    public List<MarketQuote> listPublicMarketPreview(MarketSessionService.MarketScope scope) throws SQLException {
+        return txManager.inTransaction(conn -> {
+            WorldPathInfo world = ensureWorldPathAndBars(conn);
+            LocalDate latestDate = resolveLatestPathDate(conn, world.pricePathId(), world.baseDate());
+            ensureBarsForDate(conn, world.pricePathId(), latestDate);
+            return queryQuotesInConnection(conn, world.pricePathId(), latestDate, -1L, scope, null, "ALL", "ALL", "ALL", "symbol", "asc");
+        });
+    }
+
+    private LocalDate resolveLatestPathDate(Connection conn, long pathId, LocalDate fallbackDate) throws SQLException {
+        String sql = "SELECT MAX(bar_date) AS max_d FROM price_path_bar WHERE price_path_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, pathId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    LocalDate d = rs.getObject("max_d", LocalDate.class);
+                    if (d != null) {
+                        return d;
+                    }
+                }
+            }
+        }
+        return fallbackDate;
+    }
+
+    private List<MarketQuote> queryQuotesInConnection(
+            Connection conn,
+            long pathId,
+            LocalDate simDate,
+            long accountId,
+            MarketSessionService.MarketScope scope,
+            String searchQuery,
+            String exchangeFilter,
+            String typeFilter,
+            String sectorFilter,
+            String sortBy,
+            String sortDir) throws SQLException {
             String sql = """
                     SELECT i.id, i.symbol, i.name, it.code AS type_code, ex.code AS exch_code,
+                           i.country_code, i.currency_code,
                            COALESCE(sec.name, 'Index') AS sector_name, i.is_tradable,
                            cur.close_price AS cur_close, cur.volume AS cur_volume,
                            prev.close_price AS prev_close,
@@ -341,6 +452,7 @@ public class DemoMarketService {
                     """;
 
             String normalizedSearch = searchQuery == null ? "" : searchQuery.trim().toLowerCase();
+            String normalizedExch = exchangeFilter == null ? "" : exchangeFilter.trim().toUpperCase();
             String normalizedType = typeFilter == null ? "" : typeFilter.trim().toUpperCase();
             String normalizedSector = sectorFilter == null ? "" : sectorFilter.trim();
 
@@ -358,8 +470,21 @@ public class DemoMarketService {
                         String symbol = rs.getString("symbol");
                         String name = rs.getString("name");
                         String typeCode = rs.getString("type_code");
+                        String exchCode = rs.getString("exch_code");
+                        String countryCode = rs.getString("country_code");
+                        String currencyCode = rs.getString("currency_code");
                         String sectorName = rs.getString("sector_name");
 
+                        if (scope == MarketSessionService.MarketScope.INDIA && !"IN".equalsIgnoreCase(countryCode)) {
+                            continue;
+                        }
+                        if (scope == MarketSessionService.MarketScope.GLOBAL && "IN".equalsIgnoreCase(countryCode)) {
+                            continue;
+                        }
+                        if (!normalizedExch.isEmpty() && !"ALL".equals(normalizedExch)
+                                && !exchCode.equalsIgnoreCase(normalizedExch)) {
+                            continue;
+                        }
                         if (!normalizedSearch.isEmpty()
                                 && !symbol.toLowerCase().contains(normalizedSearch)
                                 && !name.toLowerCase().contains(normalizedSearch)) {
@@ -386,7 +511,7 @@ public class DemoMarketService {
                                 symbol,
                                 name,
                                 typeCode,
-                                rs.getString("exch_code"),
+                                exchCode,
                                 sectorName,
                                 rs.getBoolean("is_tradable"),
                                 curClose,
@@ -394,14 +519,15 @@ public class DemoMarketService {
                                 absChange,
                                 dailyChangePct,
                                 rs.getLong("cur_volume"),
-                                heldQty));
+                                heldQty,
+                                countryCode,
+                                currencyCode));
                     }
                 }
             }
 
             sortQuotes(quotes, sortBy, sortDir);
             return quotes;
-        });
     }
 
     public List<String> listActiveSectors() throws SQLException {
@@ -471,6 +597,27 @@ public class DemoMarketService {
                 }
             }
 
+            ensureBaselineSessionHistory(conn, pathId, simDate);
+            ensureBarsForDate(conn, pathId, simDate);
+            return loadChartResponseInConnection(conn, pathId, simDate, instrumentId, timeframe);
+        });
+    }
+
+    public ChartDataResponse getPublicChartData(long instrumentId, String timeframe) throws SQLException {
+        return txManager.inTransaction(conn -> {
+            WorldPathInfo world = ensureWorldPathAndBars(conn);
+            LocalDate latestDate = resolveLatestPathDate(conn, world.pricePathId(), world.baseDate());
+            ensureBaselineSessionHistory(conn, world.pricePathId(), latestDate);
+            return loadChartResponseInConnection(conn, world.pricePathId(), latestDate, instrumentId, timeframe);
+        });
+    }
+
+    private ChartDataResponse loadChartResponseInConnection(
+            Connection conn,
+            long pathId,
+            LocalDate simDate,
+            long instrumentId,
+            String timeframe) throws SQLException {
             ChartInstrumentInfo instInfo;
             String instSql = """
                     SELECT i.id, i.symbol, i.name, ex.code AS exch_code,
@@ -498,9 +645,6 @@ public class DemoMarketService {
                 }
             }
 
-            ensureBaselineSessionHistory(conn, pathId, simDate);
-            ensureBarsForDate(conn, pathId, simDate);
-
             String barsSql = """
                     SELECT bar_date, open_price, high_price, low_price, close_price, volume
                     FROM price_path_bar
@@ -526,7 +670,6 @@ public class DemoMarketService {
             }
 
             return buildChartResponse(instInfo, timeframe, rawBars);
-        });
     }
 
     public static ChartDataResponse buildChartResponse(

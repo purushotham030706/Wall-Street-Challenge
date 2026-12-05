@@ -100,16 +100,20 @@
         const opt = select.options[select.selectedIndex];
         const price = opt ? parseFloat(opt.getAttribute("data-price") || "0") : 0;
         const held = opt ? parseFloat(opt.getAttribute("data-held") || "0") : 0;
+        const ccy = opt ? (opt.getAttribute("data-ccy") || "INR") : "INR";
+        const fx = opt ? parseFloat(opt.getAttribute("data-fx") || "1") : 1;
         const qty = Math.max(0, parseInt(qtyInput.value || "0", 10) || 0);
 
-        const gross = price * qty;
-        const fee = qty > 0 ? Math.max(1.0, gross * 0.0005) : 0;
-        const totalImpact = currentSide === "BUY" ? -(gross + fee) : (gross - fee);
+        const grossBase = price * qty * fx;
+        const fee = qty > 0 ? Math.max(1.0, grossBase * 0.0005) : 0;
+        const totalImpact = currentSide === "BUY" ? -(grossBase + fee) : (grossBase - fee);
         const remaining = cfg.availableCash + totalImpact;
 
-        document.getElementById("order-sim-price").textContent = "₹" + fmtInr.format(price);
+        document.getElementById("order-sim-price").textContent = fmtInr.format(price) + " " + ccy;
+        const fxEl = document.getElementById("order-fx-rate");
+        if (fxEl) fxEl.textContent = ccy === "INR" ? "1.0000 (Base INR)" : `1 ${ccy} = ₹${fx.toFixed(4)}`;
         document.getElementById("order-held-qty").textContent = held.toLocaleString("en-IN");
-        document.getElementById("order-est-value").textContent = "₹" + fmtInr.format(gross);
+        document.getElementById("order-est-value").textContent = "₹" + fmtInr.format(grossBase);
         document.getElementById("order-est-fee").textContent = "₹" + fmtInr.format(fee);
         document.getElementById("order-est-rem").textContent = "₹" + fmtInr.format(remaining);
 
@@ -237,7 +241,8 @@
                 if (!q) return;
                 opt.setAttribute("data-price", String(q.currentPrice));
                 opt.setAttribute("data-held", String(q.heldQuantity || 0));
-                opt.textContent = `${q.symbol} — ₹${fmtInr.format(q.currentPrice)}`;
+                opt.setAttribute("data-ccy", String(q.currencyCode || "INR"));
+                opt.textContent = `${q.symbol} (${q.exchangeCode}) — ${fmtInr.format(q.currentPrice)} ${q.currencyCode || "INR"}`;
             });
             updateOrderPreview();
         }
@@ -302,7 +307,8 @@
         try {
             const body = new URLSearchParams({
                 instrumentId: String(currentInstrumentId),
-                timeframe: currentTimeframe
+                timeframe: currentTimeframe,
+                scope: cfg.marketScope || "INDIA"
             });
             const resp = await fetch(cfg.tickEndpoint, {
                 method: "POST",

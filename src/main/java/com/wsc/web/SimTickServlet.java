@@ -56,11 +56,16 @@ public class SimTickServlet extends BaseWebServlet {
 
         long instrumentId = parsePositiveLong(req.getParameter("instrumentId"));
         String timeframe = req.getParameter("timeframe");
+        com.wsc.market.MarketSessionService.MarketScope scope =
+                com.wsc.market.MarketSessionService.MarketScope.parse(req.getParameter("scope"));
+        if (scope == com.wsc.market.MarketSessionService.MarketScope.ALL) {
+            scope = com.wsc.market.MarketSessionService.MarketScope.INDIA;
+        }
 
         try {
             LocalDate newDate = marketService.advanceCareerDay(user.userId());
             List<DemoMarketService.MarketQuote> quotes =
-                    marketService.listMarketQuotes(user.userId(), null, "ALL", "ALL", "symbol", "asc");
+                    marketService.listMarketQuotes(user.userId(), scope, null, "ALL", "ALL", "ALL", "symbol", "asc");
             DemoMarketService.MarketMovers movers = DemoMarketService.computeMarketMovers(quotes, 5);
             DemoMarketService.ChartDataResponse chart = instrumentId > 0
                     ? marketService.getChartData(user.userId(), instrumentId, timeframe)

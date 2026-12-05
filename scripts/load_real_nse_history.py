@@ -32,6 +32,12 @@ INDEX_TICKER_MAP = {
     "NIFTYBANK": "^NSEBANK",
     "NIFTYIT": "^CNXIT",
     "NIFTYMID100": "NIFTY_MIDCAP_100.NS",
+    "SP500": "^GSPC",
+    "IXIC": "^IXIC",
+    "DJI": "^DJI",
+    "FTSE100": "^FTSE",
+    "N225": "^N225",
+    "HSI": "^HSI",
 }
 
 SYMBOL_OVERRIDES = {
@@ -44,11 +50,16 @@ SYMBOL_OVERRIDES = {
 
 def resolve_yahoo_ticker(symbol: str, exchange_code: str, instrument_type: str) -> str:
     sym = symbol.strip().upper()
+    exch = exchange_code.strip().upper()
     if instrument_type == "INDEX" and sym in INDEX_TICKER_MAP:
         return INDEX_TICKER_MAP[sym]
     if sym in SYMBOL_OVERRIDES:
         return SYMBOL_OVERRIDES[sym]
-    suffix = ".BO" if exchange_code.strip().upper() == "BSE" else ".NS"
+    if exch in ("NASDAQ", "NYSE", "TSE", "HKEX"):
+        return sym
+    if exch == "LSE":
+        return sym if sym.endswith(".L") else f"{sym}.L"
+    suffix = ".BO" if exch == "BSE" else ".NS"
     return f"{sym}{suffix}"
 
 

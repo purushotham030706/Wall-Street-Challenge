@@ -10,13 +10,13 @@ A Java and J2EE stock market simulation and institutional-style trading workstat
 
 - **Authentication & Session Security:** User registration and login with **BCrypt** (cost 12) password hashing, session rotation on login, `AuthFilter` route protection (`/app/*`), and `CsrfFilter` token validation (`_csrf` / `X-CSRF-Token`).
 - **Isolated Career Trading:** Initialize a `CAREER` simulation workspace with **₹10,00,000.00** virtual starting capital and a dedicated double-entry `wallet_ledger`.
-- **Expanded Indian Market Universe:** **174 active instruments** across NSE/BSE equities, ETFs, and 5 benchmark indices (`NIFTY50`, `SENSEX`, `NIFTYBANK`, `NIFTYIT`, `NIFTYMID100`).
-- **Interactive Candlestick Charting:** Powered by **TradingView Lightweight Charts (v4.2.1)** with `/app/api/chart-data` JSON endpoints, timeframe slicing (`1D`, `1W`, `1M`, `3M`, `6M`, `1Y`, `ALL`), crosshair OHLCV readout, volume histogram, and server-computed **SMA 20**, **SMA 50**, and **EMA 20** overlays.
-- **Historical Data + Simulated Fallback:**
-  - `scripts/load_real_nse_history.py` loads listing-to-present split-adjusted daily OHLCV bars from Yahoo Finance into `price_path_bar`.
-  - `DemoMarketService` provides a **260-session (~1 year) offline simulated fallback**, **Advance 1 Sim Day**, and **Live Sim** auto-tick (`/app/api/sim-tick`) updating quotes, movers, and charts every 3 seconds.
-- **Transactional Order Execution (`BigDecimal`):** Atomic `BUY` and `SELL` market orders (`TradeExecutionService`) enforcing wallet balance, held quantity, brokerage fees (`max(₹1.00, gross × 0.05%)`), weighted-average cost basis, and realized P&L inside a single MySQL transaction.
-- **Portfolio Analytics & Blotters:** Total Net Worth, Daily P&L, Unrealized & Realized P&L, Instrument Allocation bars, Simulated Portfolio Performance equity curve, Order Blotter (`/app/orders`), Trade History (`/app/history`), and Achievements (`/app/achievements`).
+- **Public Institutional Landing Page & Explorers:** Dedicated landing page (`/home` / `/`), public Indian Market Explorer (`/markets/india`), public Global Market Explorer (`/markets/global`), and live public Season Leaderboard (`/leaderboard`).
+- **Expanded Indian & Global Market Universe:**
+  - **India Desk (`/app/market/india`):** 174 NSE/BSE equities, ETFs, and 5 indices (`NIFTY50`, `SENSEX`, `NIFTYBANK`, `NIFTYIT`, `NIFTYMID100`) in `INR`.
+  - **Global Desk (`/app/market/global`):** International equities, ETFs, and indices across `NASDAQ`, `NYSE` (`USD`), `LSE` (`GBP`), `TSE` (`JPY`), and `HKEX` (`HKD`) with live exchange timezone/session status and `BigDecimal` FX conversion (`FxService` + `fx_conversion` audit log).
+- **Interactive Candlestick Charting:** Powered by **TradingView Lightweight Charts (v4.2.1)** with `/app/api/chart-data` and `/api/public-chart-data`, timeframe slicing (`1D`, `1W`, `1M`, `3M`, `6M`, `1Y`, `ALL`), crosshair OHLCV readout, volume histogram, and server-computed **SMA 20**, **SMA 50**, and **EMA 20** overlays.
+- **Algorithmic AI Competitors & Seasons (`/app/seasons`):** 5 AI rivals (`Momentum`, `Mean-Reversion`, `Trend-Following`, `Value/Defensive`) evaluating market closes up to `sim_date` (zero future leakage), executing orders through `TradeExecutionService`, and logging decisions to `ai_decision_log`.
+- **Portfolio Risk & Analytics (`/app/portfolio`):** Total Net Worth, Daily P&L, Unrealized/Realized P&L, Max Drawdown, Annualized Volatility, Sharpe Ratio (documented 6.5% Rf assumption), Sector & Currency Exposure, Order Blotter (`/app/orders`), Trade History (`/app/history`), and Achievements (`/app/achievements`).
 
 ---
 
@@ -41,6 +41,8 @@ Create the `wsc` schema, load the baseline seed, apply the expanded Indian marke
 cmd /c "mysql -u root -p < schema.sql"
 cmd /c "mysql -u root -p wsc < seed.sql"
 cmd /c "mysql -u root -p wsc < db\seed_expand_universe.sql"
+cmd /c "mysql -u root -p wsc < db\migration_wsc_2_0.sql"
+cmd /c "mysql -u root -p wsc < db\seed_global_markets.sql"
 cmd /c "mysql -u root -p < db\privileges.sql"
 ```
 

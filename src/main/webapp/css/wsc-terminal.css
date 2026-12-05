@@ -810,3 +810,157 @@ html, body {
         display: none;
     }
 }
+
+
+/* === Wall Street Challenge 2.0: Landing, Global & Seasons Extensions === */
+.lp-container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+.lp-nav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(9, 13, 20, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border-hairline);
+}
+
+.lp-nav-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.lp-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.lp-nav-link {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    transition: color 120ms ease;
+}
+
+.lp-nav-link:hover,
+.lp-nav-link.active {
+    color: var(--text-primary);
+}
+
+.lp-hero {
+    padding: 56px 0 40px;
+    border-bottom: 1px solid var(--border-hairline);
+    background: radial-gradient(circle at 15% 20%, rgba(245, 158, 11, 0.08), transparent 45%),
+                radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.08), transparent 45%);
+}
+
+.lp-hero-title {
+    font-size: clamp(28px, 4vw, 44px);
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    margin: 12px 0 14px;
+    max-width: 780px;
+}
+
+.lp-hero-sub {
+    color: var(--text-muted);
+    font-size: 15px;
+    max-width: 680px;
+    margin: 0 0 28px;
+}
+
+.lp-market-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.lp-market-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-md);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.lp-market-card:hover {
+    border-color: var(--accent-amber);
+    background: var(--bg-elevated);
+}
+
+.lp-market-card.global:hover {
+    border-color: var(--accent-blue);
+}
+
+.lp-section {
+    padding: 40px 0;
+    border-bottom: 1px solid var(--border-hairline);
+}
+
+.lp-section-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0 0 6px;
+}
+
+.lp-feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.lp-steps-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.lp-step-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--r-sm);
+    padding: 14px;
+}
+
+.lp-footer {
+    padding: 28px 0 40px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.session-pill-open {
+    color: var(--market-green);
+    border-color: rgba(34, 197, 94, 0.35);
+    background: var(--market-green-bg);
+}
+
+.session-pill-closed {
+    color: var(--text-muted);
+    border-color: var(--border-hairline);
+}
+
+@media (max-width: 900px) {
+    .lp-market-grid,
+    .ws-grid {
+        grid-template-columns: 1fr;
+    }
+}

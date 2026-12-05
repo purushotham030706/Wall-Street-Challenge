@@ -1,0 +1,28 @@
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<header class="lp-nav">
+    <div class="lp-nav-inner">
+        <a href="${pageContext.request.contextPath}/home" class="ws-brand">
+            <span class="ws-mark">W</span>
+            <span>Wall Street Challenge</span>
+        </a>
+        <nav class="lp-nav-links" aria-label="Primary Navigation">
+            <a href="${pageContext.request.contextPath}/home" class="lp-nav-link ${publicNav eq 'home' ? 'active' : ''}">Home</a>
+            <a href="${pageContext.request.contextPath}/markets/india" class="lp-nav-link ${publicNav eq 'india' ? 'active' : ''}">Indian Markets</a>
+            <a href="${pageContext.request.contextPath}/markets/global" class="lp-nav-link ${publicNav eq 'global' ? 'active' : ''}">Global Markets</a>
+            <a href="${pageContext.request.contextPath}/home#features" class="lp-nav-link">Features</a>
+            <a href="${pageContext.request.contextPath}/home#how-it-works" class="lp-nav-link">How It Works</a>
+            <a href="${pageContext.request.contextPath}/leaderboard" class="lp-nav-link ${publicNav eq 'leaderboard' ? 'active' : ''}">Leaderboard</a>
+        </nav>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <c:choose>
+                <c:when test="${not empty authUser}">
+                    <a href="${pageContext.request.contextPath}/app/market/india" class="btn-primary" style="text-decoration:none;">Open Workstation</a>
+                </c:when>
+                <c:otherwise>
+                    <a href="${pageContext.request.contextPath}/login" class="btn-secondary">Login</a>
+                    <a href="${pageContext.request.contextPath}/register" class="btn-primary" style="text-decoration:none;">Register</a>
+                </c:otherwise>
+            </c:choose>
+        </div>
+    </div>
+</header>
