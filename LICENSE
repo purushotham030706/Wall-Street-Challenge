@@ -1,0 +1,42 @@
+PROPRIETARY SOFTWARE LICENSE
+
+Wall Street Challenge
+Copyright © 2026 Purushotham M. All Rights Reserved.
+
+1. PROPRIETARY OWNERSHIP
+All original source code, software architecture, Java servlets, filters,
+listeners, financial and trading services, simulation logic, AI strategy
+implementations, database schemas, SQL migration and seed scripts, JSP views,
+HTML/CSS/JavaScript frontend assets, tests, build/deployment scripts, and
+original documentation in this repository (collectively, the "Original Work")
+are the exclusive intellectual property of Purushotham M.
+
+2. RESTRICTIONS
+Except as expressly permitted in writing by the copyright holder:
+- You may NOT copy, reproduce, publish, distribute, sublicense, sell, rent,
+  lease, or otherwise redistribute the Original Work, in whole or in part.
+- You may NOT modify, adapt, translate, or create derivative works based on
+  the Original Work.
+- You may NOT use the Original Work for commercial purposes or deploy it as a
+  hosted commercial service.
+
+3. EXCLUSIONS — THIRD-PARTY COMPONENTS
+This proprietary license applies strictly to the Original Work and does NOT
+claim ownership over, supersede, or restrict any third-party open-source
+libraries, frameworks, or dependencies referenced by or packaged with this
+project. Each third-party component remains governed exclusively by its
+respective license terms as documented in THIRD_PARTY_NOTICES.md.
+
+4. EXCLUSIONS — EXTERNAL MARKET DATA
+Historical market price series and reference data retrieved via external
+providers (including Yahoo Finance / yfinance) are NOT owned by Purushotham M.
+and are excluded from this License. Such data remains subject to the terms,
+restrictions, and intellectual property rights of its respective providers.
+
+5. DISCLAIMER OF WARRANTY
+THE ORIGINAL WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING
+FROM THE USE OF THIS SOFTWARE. THIS PLATFORM IS A FINANCIAL SIMULATION AND
+DOES NOT EXECUTE REAL-MONEY EXCHANGE ORDERS OR PROVIDE INVESTMENT ADVICE.

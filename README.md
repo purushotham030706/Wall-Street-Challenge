@@ -59,7 +59,7 @@ $env:WSC_DB_PASSWORD = "<your_wsc_app_password>"
 ```
 
 Open in your browser:
-`http://localhost:8080/wall-street-challenge/login`
+`http://localhost:8080/wall-street-challenge/` (or `/login` directly)
 
 To stop Tomcat:
 ```powershell
@@ -77,19 +77,35 @@ To stop Tomcat:
 ## Project Structure
 
 ```text
+├── LICENSE                     # Proprietary copyright notice (All Rights Reserved)
+├── THIRD_PARTY_NOTICES.md      # Third-party dependency & market data licensing
 ├── schema.sql                  # 42-table MySQL 8 schema
 ├── seed.sql                    # Baseline 52 instruments, levels, personas, achievements
 ├── db/
-│   ├── seed_expand_universe.sql# Expands universe to 174 NSE/BSE instruments & indices
+│   ├── seed_expand_universe.sql# Expands Indian universe to 174 NSE/BSE instruments
+│   ├── migration_wsc_2_0.sql   # Forward migration for WSC 2.0 preferences
+│   ├── seed_global_markets.sql # Global exchanges, currencies, FX rates, Season 1
 │   └── privileges.sql          # Least-privilege MySQL grants for wsc_app
 ├── scripts/
 │   ├── start-local.ps1         # Builds WAR and starts local Apache Tomcat 9
 │   ├── stop-local.ps1          # Stops local Apache Tomcat 9
-│   └── load_real_nse_history.py# Yahoo Finance historical OHLCV loader
+│   └── load_real_nse_history.py# Yahoo Finance historical OHLCV loader (India & Global)
 ├── docs/
 │   └── Wall_Street_Challenge_Project_Report.docx
+├── ARCHITECTURE.md             # System layers & multi-currency design
+├── GLOBAL_MARKET_SUPPORT.md    # Supported global exchanges & FX rules
+├── AI_STRATEGIES.md            # Algorithmic AI competitor strategies
+├── MARKET_DATA.md              # Data provenance & simulation rules
+├── TESTING.md                  # Unit & integration test guide
 └── src/
-    ├── main/java/com/wsc/      # Auth, career, market, trading, portfolio, web servlets/filters
+    ├── main/java/com/wsc/      # Auth, career, market, FX, AI, seasons, servlets/filters
     ├── main/webapp/            # JSP views, .jspf fragments, CSS, and JS
     └── test/java/com/wsc/      # JUnit 5 unit and Failsafe integration tests
 ```
+
+---
+
+## Copyright & Licensing
+
+- **Original Application Code & Documentation:** Copyright © 2026 Purushotham M. All Rights Reserved. See [LICENSE](LICENSE) for proprietary terms and restrictions.
+- **Third-Party Components & External Market Data:** Open-source dependencies (including `mysql-connector-j` under GPLv2 with Universal FOSS Exception, HikariCP, Jackson, jBCrypt, JSTL, SLF4J, JUnit 5, and TradingView Lightweight Charts) and external market data sources (Yahoo Finance) remain governed by their respective licenses and terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full details and compliance notes.
